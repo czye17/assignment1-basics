@@ -1,6 +1,8 @@
 import pdb
 import regex as re
 
+from collections.abc import Iterable, Iterator
+
 from cs336_basics.train_bpe import PAT, get_segments
 
 DEBUG_ENCODE = 0
@@ -64,8 +66,10 @@ class BPETokenizer():
         if DEBUG_ENCODE >= 3: pdb.set_trace()
         return ids
 
-    def encode_iterable(self, iterable): 
-        pass
+    def encode_iterable(self, iterable: Iterable[str]) -> Iterator[int]:
+        for s in iterable:
+            for t in self.encode(s):
+                yield t
 
     def decode(self, ids: list[int]) -> str:
         if DEBUG_DECODE: pdb.set_trace()

@@ -43,6 +43,7 @@ def get_segments(text, special_tokens=None, report_special=False) -> Iterator[st
     if special_tokens is None:
         yield text
     else:
+        special_tokens = sorted(special_tokens, key=len, reverse=True)
         SPECIAL_PAT = r"|".join([re.escape(s) for s in special_tokens])
         spec_tokens = re.finditer(SPECIAL_PAT, text)
 
