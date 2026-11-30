@@ -51,7 +51,7 @@ def get_segments(text, special_tokens=None, report_special=False) -> Iterator[st
             s, e = m.span()
             if s >= last_end:
                 yield text[last_end:s]
-                if report_special: 
+                if report_special:
                     yield text[s:e]
                 last_end = e
         if last_end < len(text):

@@ -3,7 +3,7 @@ import regex as re
 
 from cs336_basics.train_bpe import PAT, get_segments
 
-DEBUG_ENCODE = False
+DEBUG_ENCODE = 0
 DEBUG_DECODE = False
 
 class BPETokenizer():
@@ -28,28 +28,30 @@ class BPETokenizer():
         tokens = []
 
         for seg in get_segments(text, self.special_tokens, report_special=True):
-            if self.special_tokens is not None and seg in self.special_tokens:
-                tokens += self.rev_vocab[seg.encode('utf-8')]
+            if (self.special_tokens is not None) and (seg in self.special_tokens):
+                if DEBUG_ENCODE >= 2: pdb.set_trace()
+                tokens.append(self.rev_vocab[seg.encode('utf-8')])
             else:
                 for m in re.finditer(PAT, seg):
                     tokens += self.merge_pretoken(m.group())
 
+        if DEBUG_ENCODE >= 1: pdb.set_trace()
         return tokens
 
     def merge_pretoken(self, pretoken: str) -> list[int]:
         tokens = [bytes([b]) for b in pretoken.encode('utf-8')]
-        if DEBUG_ENCODE: pdb.set_trace()
+        if DEBUG_ENCODE >= 2: pdb.set_trace()
 
         while len(tokens) > 1:
             m_idx = -1
             min_priority = len(self.merges)
             for i in range(len(tokens) - 1):
                 pair = (tokens[i], tokens[i+1])
-                if DEBUG_ENCODE: pdb.set_trace()
+                if DEBUG_ENCODE >= 4: pdb.set_trace()
                 if (pair in self.pair_priority) and (self.pair_priority[pair] < min_priority):
                     m_idx = i
                     min_priority = self.pair_priority[pair]
-            if DEBUG_ENCODE: pdb.set_trace()
+            if DEBUG_ENCODE >= 3: pdb.set_trace()
 
             if m_idx < 0:
                 break
@@ -59,7 +61,7 @@ class BPETokenizer():
                 tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]] + tokens[m_idx+2:]
 
         ids = [self.rev_vocab[tok] for tok in tokens]
-        if DEBUG_ENCODE: pdb.set_trace()
+        if DEBUG_ENCODE >= 3: pdb.set_trace()
         return ids
 
     def encode_iterable(self, iterable): 
