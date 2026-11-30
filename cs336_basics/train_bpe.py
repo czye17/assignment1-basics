@@ -36,18 +36,23 @@ def init_vocab(special_tokens):
 
     return vocab
 
-def get_segments(text, special_tokens) -> Iterator[str]:
-    SPECIAL_PAT = r"|".join([re.escape(s) for s in special_tokens])
-    spec_tokens = re.finditer(SPECIAL_PAT, text)
+def get_segments(text, special_tokens=None, report_special=False) -> Iterator[str]:
+    if special_tokens is None:
+        yield text
+    else:
+        SPECIAL_PAT = r"|".join([re.escape(s) for s in special_tokens])
+        spec_tokens = re.finditer(SPECIAL_PAT, text)
 
-    last_end = 0
-    for m in spec_tokens:
-        s, e = m.span()
-        if s >= last_end:
-            yield text[last_end:s]
-            last_end = e
-    if last_end < len(text):
-        yield text[last_end:]
+        last_end = 0
+        for m in spec_tokens:
+            s, e = m.span()
+            if s >= last_end:
+                yield text[last_end:s]
+                if report_special: 
+                    yield text[s:e]
+                last_end = e
+        if last_end < len(text):
+            yield text[last_end:]
 
 
 def get_pair_and_pretoken_counts(vocab, segments):

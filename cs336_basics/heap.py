@@ -3,6 +3,9 @@ class MaxHeap():
         self.heap = []
         self.pos = {}
 
+    def size(self):
+        return len(self.heap)
+
     def update_key(self, item, priority):
         if item not in self.pos:
             idx = len(self.heap)
@@ -30,12 +33,12 @@ class MaxHeap():
             self.pos[last_entry[1]] = 0
             self._sift_down(0)
         return tuple(min_entry)
-
+    
     def _swap(self, i, j):
         self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
         self.pos[self.heap[i][1]] = i
         self.pos[self.heap[j][1]] = j
-
+        
     def _sift_up(self, idx):
         while idx > 0:
             parent = (idx - 1) // 2

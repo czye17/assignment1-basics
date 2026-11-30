@@ -1,2 +1,63 @@
+import regex as re
+
+from cs336_basics.train_bpe import PAT, get_segments
+
+class BPETokenizer():
+    def __init__(self, vocab: dict[int, bytes],  merges: list[tuple[bytes, bytes]], special_tokens: list[str]|None = None):
+        self.vocab = vocab
+        self.rev_vocab = {v: k for k, v in vocab.items()}
+        self.merges = merges
+        self.pair_priority = {(a, b): i for i, (a, b) in enumerate(merges)}
+
+        self.special_tokens = special_tokens
+        if special_tokens is not None:
+            for spec in special_tokens:
+                spec_bytes = spec.encode('utf-8')
+                if spec_bytes not in self.rev_vocab:
+                    self.vocab[len(vocab)] = spec_bytes
+                    self.rev_vocab[spec_bytes] = len(vocab)
+
+    def from_files(cls, vocab_path, merges_path, special_tokens=None):
+        pass
+
+    def encode(self, text: str) -> list[int]:
+        tokens = []
+
+        for seg in get_segments(text, self.special_tokens, report_special=True):
+            if seg in self.special_tokens:
+                pass
+            else:
+                for m in re.finditer(PAT, seg):
+                    tokens.append(self.merge_pretoken(m.group()))
+
+        return tokens
+
+    def merge_pretoken(self, pretoken: str) -> list[int]:
+        tokens = pretoken.encode('utf-8')
+
+        while len(tokens) > 1:
+            m_idx = -1
+            min_priority = len(self.merges)
+            for i in range(len(tokens) - 1):
+                pair = (tokens[i], tokens[i+1])
+                if self.pair_priority[pair] < min_priority:
+                    m_idx = i
+
+            if m_idx < 0:
+                break
+            elif m_idx == len(tokens) - 2:
+                tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]] + tokens[m_idx+2:]
+            else:
+                tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]] + tokens[m_idx+2:]
+
+        return [self.rev_vocab[tok] for tok in tokens]
+
+    def encode_iterable(self, iterable): 
+        pass
+
+    def decode(self, ids: list[int]) -> str:
+        return ''.join([self.vocab[id].decode('utf-8') for id in ids])
+
+
 if __name__ == '__main__':
     pass
