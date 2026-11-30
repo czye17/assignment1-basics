@@ -1,4 +1,7 @@
 import pdb
+import time
+import tracemalloc
+import pickle
 import regex as re
 
 from collections import defaultdict
@@ -153,14 +156,34 @@ def update_heap(count_heap, pair_counts, vocab, changed_pairs):
         count_heap.update_key(pair, (pair_counts[pair], vocab[pair[0]], vocab[pair[1]]))
 
 
+def train_tiny_stories():
+    TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-train.txt'
+    vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
+
+    TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
+    with open(TINY_STORIES_VOCAB_PATH, 'rb') as f:
+        pickle.dumps(vocab, f)
+    
+    TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/TinyStoriesMerges.pkl'
+    with open(TINY_STORIES_MERGE_PATH, 'rb') as f:
+        pickle.dumps(merges, f)
+    
+
+# def train_owt():
+#     OWT_TRAIN_PATH = '/czye/data/owt_train.txt'
+#     vocab, merges = train_bpe(OWT_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
+
+
 if __name__ == '__main__':
-    special_test = 'hello<|endoftext|>world'
-    special_seg = get_segments(special_test, ['<|endoftext|>'])
-    print(f'----- TEST SEGMENTER -----')
-    print(f'segment {special_test} into {special_seg}')
+    print(f'---- TRAINING TINYSTORIES TOKENIZER ----')
+    tracemalloc.start()
+    start_time = time.perf_counter()
 
-    print(f'\n----- TEST TRAIN BPE -----')
-    vocab, merges = train_bpe('../tests/fixtures/address.txt', 300, ['<|endoftext|>'])
-    print(f'Vocab: {vocab}')
-    print(f'Merges: {merges}')
+    train_tiny_stories()
 
+    elapsed_time = time.perf_counter() - start_time
+    current_mem, peak_mem = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    print(f"Time: {elapsed_time:.4f} seconds")
+    print(f"Peak Memory: {peak_mem / 1024 / 1024:.2f} MB")
