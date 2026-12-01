@@ -8,7 +8,8 @@ from collections import defaultdict
 from collections.abc import Iterator
 
 from cs336_basics.heap import MaxHeap
-# from heap import MaxHeap
+
+# TODO: implement parallelism
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 
@@ -17,15 +18,17 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]):
     text = get_text(input_path)
     segments = get_segments(text, special_tokens)
     vocab = init_vocab(special_tokens)
-    # print(f'VOCAB: {vocab}')
     pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = get_pair_and_pretoken_counts(vocab, segments)
 
     return train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size)
 
 
 def get_text(input_path):
+    print(f'---- READING INPUT {input_path} -----')
+    start = time.perf_counter()
     with open(input_path, 'r') as f:
         text = f.read()
+    print(f'Input Read in {time.perf_counter() - start:.4f}s')
     return text
 
 
