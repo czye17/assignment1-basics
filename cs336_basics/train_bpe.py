@@ -252,11 +252,11 @@ def train_tiny_stories():
     vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
 
     TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
-    with open(TINY_STORIES_VOCAB_PATH, 'rb') as f:
+    with open(TINY_STORIES_VOCAB_PATH, 'wb') as f:
         pickle.dumps(vocab, f)
     
     TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/TinyStoriesMerges.pkl'
-    with open(TINY_STORIES_MERGE_PATH, 'rb') as f:
+    with open(TINY_STORIES_MERGE_PATH, 'wb') as f:
         pickle.dumps(merges, f)
 
 
