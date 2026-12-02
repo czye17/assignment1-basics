@@ -23,15 +23,14 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]):
         # Sequential
         with open(input_path, 'r') as f:
             text = f.read()
-
-        vocab = init_vocab()
+        
         pretoken_counts = defaultdict(int)
         pretoken_to_tokens = {}
         pair_to_pretoken_cnts = {}
         init_segment(text, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
-    
         pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
         pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
+
         count_heap = MaxHeap()
         for pair, cnt in pair_counts.items():
             count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
@@ -80,8 +79,8 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        # num_processes = 128
-        num_processes = 2
+        num_processes = 128
+        # num_processes = 16
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -119,7 +118,6 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
 
     return pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
-
 def init_vocab(special_tokens):
     vocab = {}
     for i in range(256):
@@ -153,7 +151,10 @@ def get_pair_counts(pretoken_counts, pair_to_pretoken_cnts):
     return pair_counts
 
 def key_dict_to_set(dict_dict):
-    return {k: set(d.keys()) for k, d in dict_dict.items()}
+    out = defaultdict(set)
+    for k, d in dict_dict.items():
+        out[k] = set(d.keys())
+    return out
 
 def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts):
     matches = re.finditer(PAT, seg)
@@ -163,14 +164,11 @@ def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts
         if pretoken_counts[pretok] == 1:
             bytestring = list(pretok.encode('utf-8'))
             pretoken_to_tokens[pretok] = bytestring
-            for i in range(len(bytestring)):
-                if i > 0:
-                    pair = (bytestring[i-1], bytestring[i])
-                    if pair in pair_to_pretoken_cnts:
-                        pair_to_pretoken_cnts[pair][pretok] += 1
-                    else:
-                        pair_to_pretoken_cnts[pair] = defaultdict(int)
-
+            for i in range(len(bytestring) - 1):
+                pair = (bytestring[i], bytestring[i+1])
+                if pair not in pair_to_pretoken_cnts:
+                    pair_to_pretoken_cnts[pair] = defaultdict(int)
+                pair_to_pretoken_cnts[pair][pretok] += 1
 
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
     merges = []
@@ -282,8 +280,8 @@ if __name__ == '__main__':
     tracemalloc.start()
     start_time = time.perf_counter()
 
-    # train_tiny_stories()
-    train_sample()
+    train_tiny_stories()
+    # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     current_mem, peak_mem = tracemalloc.get_traced_memory()
