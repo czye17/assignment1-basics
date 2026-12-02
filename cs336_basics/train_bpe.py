@@ -4,32 +4,112 @@ import tracemalloc
 import pickle
 import regex as re
 
+import multiprocessing as mp
+from functools import partial
+
 from collections import defaultdict
 from collections.abc import Iterator
 
 from cs336_basics.heap import MaxHeap
+from cs336_basics.pretokenization_example import find_chunk_boundaries
 
-# TODO: implement parallelism
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+PROFILE = False
 
+# TODO: implement parallelism
+# TODO: work with inputs as bytes instead of string
 
 def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]): 
-    text = get_text(input_path)
-    segments = get_segments(text, special_tokens)
     vocab = init_vocab(special_tokens)
-    pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = get_pair_and_pretoken_counts(vocab, segments)
+    if special_tokens is None:
+        # Sequential
+        with open(input_path, 'r') as f:
+            text = f.read()
+
+        vocab = init_vocab()
+        pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = init_segment(text)
+        
+        count_heap = MaxHeap()
+        for pair, cnt in pair_counts.items():
+            count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
+    else:
+        # Parallel
+        special_tokens = sorted(special_tokens, key=len, reverse=True)
+        special_pat = re.compile(b'|'.join([re.escape(s.encode('utf-8')) for s in special_tokens]))
+        boundaries = get_boundaries(input_path, special_pat)
+        results = run_parallel(input_path, vocab, special_pat, boundaries)
+        pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = aggregate_results(vocab, results)
 
     return train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size)
+    
+def run_parallel(input_path, vocab, special_pat, chunk_boundaries):
+    pairs = list(zip(chunk_boundaries[:-1], chunk_boundaries[1:]))
+    worker_fn = partial(process_chunk, input_path, vocab, special_pat)
+    
+    with mp.Pool(processes=len(pairs)) as pool:
+        results = pool.map(worker_fn, pairs)
+        
+    return results
 
+def aggregate_results(vocab, results):
+    pair_counts = defaultdict(int)
+    pretoken_counts = defaultdict(int)
+    pretoken_to_tokens = {}
+    pair_to_pretoken = defaultdict(set)
 
-def get_text(input_path):
-    print(f'---- READING INPUT {input_path} -----')
-    start = time.perf_counter()
-    with open(input_path, 'r') as f:
-        text = f.read()
-    print(f'Input Read in {time.perf_counter() - start:.4f}s')
-    return text
+    for res in results:
+        # pdb.set_trace()
+        for pair, c in res[0].items():
+            pair_counts[pair] += c
+        for pretok, c in res[1].items():
+            pretoken_counts[pretok] += c
+        for pretok, tokens in res[2].items():
+            if pretok not in pretoken_to_tokens:
+                pretoken_to_tokens[pretok] = tokens
+        for pair, pretok_set in res[3].items():
+            pair_to_pretoken[pair].update(pretok_set)
+
+    count_heap = MaxHeap()
+    for pair, cnt in pair_counts.items():
+        count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
+
+    return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
+
+def get_boundaries(input_path, special_pat):
+    with open(input_path, "rb") as f:
+        # num_processes = 64
+        num_processes = 4
+        boundaries = find_chunk_boundaries(f, num_processes, special_pat)
+    return boundaries
+
+def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
+    start, end = bounds
+    if PROFILE: print(f'---- Reading Chunk ----')
+    start_time = time.perf_counter()
+    
+    with open(input_path, "rb") as f:
+        f.seek(start)
+        chunk_bytes = f.read(end - start)
+
+    if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'---- Segmenting Chunk ----')
+    start_time = time.perf_counter()
+    segments = get_segments(chunk_bytes, special_pat)
+    if PROFILE: print(f'Chunk segmented in {time.perf_counter() - start_time:.4f} sec')
+
+    if PROFILE: print(f'---- Pretokenizing ----')
+    start_time = time.perf_counter()
+    pair_counts = defaultdict(int)
+    pretoken_counts = defaultdict(int)
+    pretoken_to_tokens = {}
+    pair_to_pretoken = defaultdict(set)
+
+    for seg in segments:
+        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
+    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+
+    return pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
 
 def init_vocab(special_tokens):
@@ -42,24 +122,20 @@ def init_vocab(special_tokens):
 
     return vocab
 
-def get_segments(text, special_tokens=None, report_special=False) -> Iterator[str]:
-    if special_tokens is None:
-        yield text
+def get_segments(bytes, special_pat, report_special=False) -> Iterator[str]:
+    if special_pat is None:
+        yield bytes
     else:
-        special_tokens = sorted(special_tokens, key=len, reverse=True)
-        SPECIAL_PAT = r"|".join([re.escape(s) for s in special_tokens])
-        spec_tokens = re.finditer(SPECIAL_PAT, text)
-
         last_end = 0
-        for m in spec_tokens:
+        for m in special_pat.finditer(bytes):
             s, e = m.span()
             if s >= last_end:
-                yield text[last_end:s]
+                yield bytes[last_end:s].decode('utf-8')
                 if report_special:
-                    yield text[s:e]
+                    yield bytes[s:e].decode('utf-8')
                 last_end = e
-        if last_end < len(text):
-            yield text[last_end:]
+        if last_end < len(bytes):
+            yield bytes[last_end:].decode('utf-8')
 
 
 def get_pair_and_pretoken_counts(vocab, segments):
@@ -71,22 +147,27 @@ def get_pair_and_pretoken_counts(vocab, segments):
     count_heap = MaxHeap()
 
     for seg in segments:
-        matches = re.finditer(PAT, seg)
-        for m in matches:
-            pretok = m.group()
-            pretoken_counts[pretok] += 1
-            bytestring = list(pretok.encode('utf-8'))
-            pretoken_to_tokens[pretok] = bytestring
-            for i in range(len(bytestring)):
-                if i > 0:
-                    pair = (bytestring[i-1], bytestring[i])
-                    pair_counts[pair] += 1
-                    pair_to_pretoken[pair].add(pretok)
+        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
 
     for pair, cnt in pair_counts.items():
         count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
 
     return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
+
+
+def init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken):
+    matches = re.finditer(PAT, seg)
+    for m in matches:
+        pretok = m.group()
+        pretoken_counts[pretok] += 1
+        bytestring = list(pretok.encode('utf-8'))
+        pretoken_to_tokens[pretok] = bytestring
+        for i in range(len(bytestring)):
+            if i > 0:
+                pair = (bytestring[i-1], bytestring[i])
+                pair_counts[pair] += 1
+                pair_to_pretoken[pair].add(pretok)
+    
 
 
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
@@ -161,8 +242,8 @@ def update_heap(count_heap, pair_counts, vocab, changed_pairs):
 
 
 def train_tiny_stories():
-    # TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-train.txt'
-    TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
+    TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-train.txt'
+    # TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
 
     TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
@@ -172,7 +253,12 @@ def train_tiny_stories():
     TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/TinyStoriesMerges.pkl'
     with open(TINY_STORIES_MERGE_PATH, 'rb') as f:
         pickle.dumps(merges, f)
-    
+
+
+def train_sample():
+    SAMPLE_PATH = '/Users/christopherye/Documents/UCSD/Classes/cs336/assignment1-basics/tests/fixtures/tinystories_sample_5M.txt'
+    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'])
+    return vocab, merges 
 
 # def train_owt():
 #     OWT_TRAIN_PATH = '/czye/data/owt_train.txt'
@@ -184,7 +270,8 @@ if __name__ == '__main__':
     tracemalloc.start()
     start_time = time.perf_counter()
 
-    train_tiny_stories()
+    # train_tiny_stories()
+    train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     current_mem, peak_mem = tracemalloc.get_traced_memory()
