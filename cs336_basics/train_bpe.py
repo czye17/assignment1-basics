@@ -104,7 +104,7 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
 
     seg_cnt = 0
     for seg in segments:
-        # init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
+        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
         seg_cnt += 1
     if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec ({seg_cnt} segments)')
 
