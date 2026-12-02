@@ -15,10 +15,7 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
-PROFILE = False
-
-# TODO: implement parallelism
-# TODO: work with inputs as bytes instead of string
+PROFILE = True
 
 def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]): 
     vocab = init_vocab(special_tokens)
@@ -78,8 +75,8 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        # num_processes = 64
-        num_processes = 4
+        num_processes = 64
+        # num_processes = 4
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -270,8 +267,8 @@ if __name__ == '__main__':
     tracemalloc.start()
     start_time = time.perf_counter()
 
-    # train_tiny_stories()
-    train_sample()
+    train_tiny_stories()
+    # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     current_mem, peak_mem = tracemalloc.get_traced_memory()
