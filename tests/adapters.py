@@ -11,7 +11,8 @@ from torch import Tensor
 
 from cs336_basics.train_bpe import train_bpe
 from cs336_basics.run_bpe import BPETokenizer
-from cs336_basics.linear import Linear, Embedding
+from cs336_basics.linear import Linear, Embedding, SwiGLU
+from cs336_basics.norm import RMSNorm
 
 
 def run_linear(
@@ -33,9 +34,8 @@ def run_linear(
         Float[Tensor, "... d_out"]: The transformed output of your linear module.
     """
     layer = Linear(d_in, d_out)
-    with torch.no_grad():
-        layer.weights.copy_(weights)
-        out = layer(in_features)
+    layer.load_state_dict({'weights': weights})
+    out = layer(in_features)
     return out
 
 
@@ -58,9 +58,8 @@ def run_embedding(
         Float[Tensor, "... d_model"]: Batch of embeddings returned by your Embedding layer.
     """
     embed = Embedding(vocab_size, d_model)
-    with torch.no_grad():
-        embed.weights.copy_(weights)
-        out = embed(token_ids)
+    embed.load_state_dict({'weights': weights})
+    out = embed(token_ids)
     return out
 
 
@@ -86,14 +85,21 @@ def run_swiglu(
     Returns:
         Float[Tensor, "... d_model"]: Output embeddings of the same shape as the input embeddings.
     """
+
+    swiglu = SwiGLU(d_model, d_ff)
+
+    weights = {
+        'w1': w1_weight,
+        'w2': w2_weight,
+        'w3': w3_weight,
+    }
+    swiglu.load_state_dict(weights)
+
     # Example:
     # If your state dict keys match, you can use `load_state_dict()`
     # swiglu.load_state_dict(weights)
-    # You can also manually assign the weights
-    # swiglu.w1.weight.data = w1_weight
-    # swiglu.w2.weight.data = w2_weight
-    # swiglu.w3.weight.data = w3_weight
-    raise NotImplementedError
+
+    return swiglu(in_features)
 
 
 def run_scaled_dot_product_attention(
@@ -388,7 +394,10 @@ def run_rmsnorm(
         Float[Tensor,"... d_model"]: Tensor of with the same shape as `in_features` with the output of running
         RMSNorm of the `in_features`.
     """
-    raise NotImplementedError
+    norm = RMSNorm(d_model, eps)
+    norm.load_state_dict({'gains': weights})
+    out = norm(in_features)
+    return out
 
 
 def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
