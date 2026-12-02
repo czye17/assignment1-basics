@@ -102,9 +102,11 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
     pretoken_to_tokens = {}
     pair_to_pretoken = defaultdict(set)
 
+    seg_cnt = 0
     for seg in segments:
-        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
-    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+        # init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
+        seg_cnt += 1
+    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec ({seg_cnt} segments)')
 
     return pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
@@ -250,6 +252,8 @@ def train_tiny_stories():
     print(f'input: {TINY_STORIES_TRAIN_PATH}')
     # TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
+
+    pdb.set_trace()
 
     TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
     with open(TINY_STORIES_VOCAB_PATH, 'wb') as f:
