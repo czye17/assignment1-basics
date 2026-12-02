@@ -27,7 +27,7 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]):
         vocab = init_vocab()
         pretoken_counts = defaultdict(int)
         pretoken_to_tokens = {}
-        pair_to_pretoken_cnts = defaultdict(defaultdict(int))
+        pair_to_pretoken_cnts = {}
         init_segment(text, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
     
         pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
@@ -80,8 +80,8 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        num_processes = 128
-        # num_processes = 2
+        # num_processes = 128
+        num_processes = 2
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -104,7 +104,7 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
     start_time = time.perf_counter()
     pretoken_counts = defaultdict(int)
     pretoken_to_tokens = {}
-    pair_to_pretoken_cnts = defaultdict(defaultdict(int))
+    pair_to_pretoken_cnts = {}
 
     for seg in segments:
         init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
@@ -166,7 +166,10 @@ def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts
             for i in range(len(bytestring)):
                 if i > 0:
                     pair = (bytestring[i-1], bytestring[i])
-                    pair_to_pretoken_cnts[pair][pretok] += 1
+                    if pair in pair_to_pretoken_cnts:
+                        pair_to_pretoken_cnts[pair][pretok] += 1
+                    else:
+                        pair_to_pretoken_cnts[pair] = defaultdict(int)
 
 
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
@@ -253,7 +256,7 @@ def train_tiny_stories():
     # TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
 
-    pdb.set_trace()
+    # pdb.set_trace()
 
     TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
     with open(TINY_STORIES_VOCAB_PATH, 'wb') as f:
@@ -279,8 +282,8 @@ if __name__ == '__main__':
     tracemalloc.start()
     start_time = time.perf_counter()
 
-    train_tiny_stories()
-    # train_sample()
+    # train_tiny_stories()
+    train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     current_mem, peak_mem = tracemalloc.get_traced_memory()
