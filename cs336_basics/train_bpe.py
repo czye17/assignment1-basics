@@ -75,7 +75,7 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        num_processes = 64
+        num_processes = 128
         # num_processes = 2
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
