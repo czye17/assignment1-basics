@@ -76,7 +76,7 @@ def aggregate_results(vocab, results):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         num_processes = 64
-        # num_processes = 4
+        # num_processes = 2
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -170,6 +170,9 @@ def init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
     merges = []
 
+    if PROFILE: print(f'---- Training Tokenizer ----')
+    start_time = time.perf_counter()
+
     while len(vocab) < vocab_size:
         # get max_pair
         max_cnt, max_pair = count_heap.pop_max()
@@ -195,6 +198,10 @@ def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, 
             update_pair_counts(pair_counts, changed_pairs, pretoken_counts[pretok], pair_cnt_changes)
 
         update_heap(count_heap, pair_counts, vocab, changed_pairs)
+
+        if PROFILE and len(vocab) % 1000 == 0: print(f'vocab: {len(vocab)} time: {time.perf_counter() - start_time:.4f} s')
+
+    if PROFILE: print(f'Tokenizer trained in {time.perf_counter() - start_time:.4f} s')
 
     return vocab, merges
 
@@ -240,6 +247,7 @@ def update_heap(count_heap, pair_counts, vocab, changed_pairs):
 
 def train_tiny_stories():
     TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-train.txt'
+    print(f'input: {TINY_STORIES_TRAIN_PATH}')
     # TINY_STORIES_TRAIN_PATH = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(TINY_STORIES_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
 
@@ -263,7 +271,7 @@ def train_sample():
 
 
 if __name__ == '__main__':
-    print(f'---- TRAINING TINYSTORIES TOKENIZER ----')
+    print(f'---- TRAINING TOKENIZER ----')
     tracemalloc.start()
     start_time = time.perf_counter()
 
