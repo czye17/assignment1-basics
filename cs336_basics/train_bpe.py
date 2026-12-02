@@ -80,7 +80,7 @@ def aggregate_results(vocab, results):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         num_processes = 128
-        # num_processes = 16
+        # num_processes = 4
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -94,12 +94,10 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
         chunk_bytes = f.read(end - start)
 
     if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
-    if PROFILE: print(f'---- Segmenting Chunk ----')
+    if PROFILE: print(f'---- Segmenting and Pretokenizing ----')
     start_time = time.perf_counter()
     segments = get_segments(chunk_bytes, special_pat)
-    if PROFILE: print(f'Chunk segmented in {time.perf_counter() - start_time:.4f} sec')
-
-    if PROFILE: print(f'---- Pretokenizing ----')
+    
     start_time = time.perf_counter()
     pretoken_counts = defaultdict(int)
     pretoken_to_tokens = {}
@@ -280,8 +278,8 @@ if __name__ == '__main__':
     tracemalloc.start()
     start_time = time.perf_counter()
 
-    train_tiny_stories()
-    # train_sample()
+    # train_tiny_stories()
+    train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     current_mem, peak_mem = tracemalloc.get_traced_memory()
