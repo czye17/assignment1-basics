@@ -15,8 +15,12 @@ class BPETokenizer():
         self.merges = merges
         self.pair_priority = {(a, b): i for i, (a, b) in enumerate(merges)}
 
-        self.special_tokens = special_tokens
-        if special_tokens is not None:
+        if special_tokens is None:
+            self.special_tokens = None
+        else:
+            special_tokens = sorted(special_tokens, key=len, reverse=True)
+            self.special_tokens = special_tokens
+            self.special_pat = re.compile(b'|'.join([re.escape(s.encode('utf-8')) for s in special_tokens]))
             for spec in special_tokens:
                 spec_bytes = spec.encode('utf-8')
                 if spec_bytes not in self.rev_vocab:
@@ -29,13 +33,17 @@ class BPETokenizer():
     def encode(self, text: str) -> list[int]:
         tokens = []
 
-        for seg in get_segments(text, self.special_tokens, report_special=True):
-            if (self.special_tokens is not None) and (seg in self.special_tokens):
-                if DEBUG_ENCODE >= 2: pdb.set_trace()
-                tokens.append(self.rev_vocab[seg.encode('utf-8')])
-            else:
-                for m in re.finditer(PAT, seg):
-                    tokens += self.merge_pretoken(m.group())
+        if self.special_tokens is None:
+            for m in re.finditer(PAT, text):
+                tokens += self.merge_pretoken(m.group())
+        else:
+            for seg in get_segments(text.encode('utf-8'), self.special_pat, report_special=True):
+                if (seg in self.special_tokens):
+                    if DEBUG_ENCODE >= 2: pdb.set_trace()
+                    tokens.append(self.rev_vocab[seg.encode('utf-8')])
+                else:
+                    for m in re.finditer(PAT, seg):
+                        tokens += self.merge_pretoken(m.group())
 
         if DEBUG_ENCODE >= 1: pdb.set_trace()
         return tokens
