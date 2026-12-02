@@ -25,8 +25,13 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]):
             text = f.read()
 
         vocab = init_vocab()
-        pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = init_segment(text)
-        
+        pretoken_counts = defaultdict(int)
+        pretoken_to_tokens = {}
+        pair_to_pretoken_cnts = defaultdict(defaultdict(int))
+        init_segment(text, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
+    
+        pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
+        pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
         count_heap = MaxHeap()
         for pair, cnt in pair_counts.items():
             count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
@@ -97,16 +102,20 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
 
     if PROFILE: print(f'---- Pretokenizing ----')
     start_time = time.perf_counter()
-    pair_counts = defaultdict(int)
     pretoken_counts = defaultdict(int)
     pretoken_to_tokens = {}
-    pair_to_pretoken = defaultdict(set)
+    pair_to_pretoken_cnts = defaultdict(defaultdict(int))
 
-    seg_cnt = 0
     for seg in segments:
-        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
-        seg_cnt += 1
-    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec ({seg_cnt} segments)')
+        init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
+    
+        pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
+        count_heap = MaxHeap()
+        for pair, cnt in pair_counts.items():
+            count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
+
+    pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
+    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
     return pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
@@ -136,37 +145,28 @@ def get_segments(bytes, special_pat, report_special=False) -> Iterator[str]:
         if last_end < len(bytes):
             yield bytes[last_end:].decode('utf-8')
 
-
-def get_pair_and_pretoken_counts(vocab, segments):
+def get_pair_counts(pretoken_counts, pair_to_pretoken_cnts):
     pair_counts = defaultdict(int)
-    pretoken_counts = defaultdict(int)
-    pretoken_to_tokens = {}
-    pair_to_pretoken = defaultdict(set)
+    for pair, pretok_cnts in pair_to_pretoken_cnts.items():
+        for pretok, p_cnt in pretok_cnts.items():
+            pair_counts[pair] += pretoken_counts[pretok] * p_cnt
+    return pair_counts
 
-    count_heap = MaxHeap()
+def key_dict_to_set(dict_dict):
+    return {k: set(d.keys()) for k, d in dict_dict.items()}
 
-    for seg in segments:
-        init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken)
-
-    for pair, cnt in pair_counts.items():
-        count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
-
-    return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
-
-
-def init_segment(seg, pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken):
+def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts):
     matches = re.finditer(PAT, seg)
     for m in matches:
         pretok = m.group()
         pretoken_counts[pretok] += 1
-        bytestring = list(pretok.encode('utf-8'))
-        pretoken_to_tokens[pretok] = bytestring
-        for i in range(len(bytestring)):
-            if i > 0:
-                pair = (bytestring[i-1], bytestring[i])
-                pair_counts[pair] += 1
-                pair_to_pretoken[pair].add(pretok)
-    
+        if pretoken_counts[pretok] == 1:
+            bytestring = list(pretok.encode('utf-8'))
+            pretoken_to_tokens[pretok] = bytestring
+            for i in range(len(bytestring)):
+                if i > 0:
+                    pair = (bytestring[i-1], bytestring[i])
+                    pair_to_pretoken_cnts[pair][pretok] += 1
 
 
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
