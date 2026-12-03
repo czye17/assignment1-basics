@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import pdb
 from collections.abc import Iterable
 from typing import IO, Any, BinaryIO
 
@@ -11,10 +12,10 @@ from torch import Tensor
 
 from cs336_basics.train_bpe import train_bpe
 from cs336_basics.run_bpe import BPETokenizer
-from cs336_basics.linear import Linear, Embedding, SwiGLU
+from cs336_basics.linear import Linear, Embedding, SwiGLU, silu
 from cs336_basics.norm import RMSNorm
 from cs336_basics.rope import RoPE
-from cs336_basics.attention import softmax, scaled_dot_attention, MultiHeadAttention, MultiHeadAttentionRoPE
+from cs336_basics.attention import softmax, scaled_dot_attention, MultiHeadAttention, MultiHeadAttentionRoPE, TransformerBlock, TransformerLM
 
 
 def run_linear(
@@ -306,7 +307,19 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    raise NotImplementedError
+    block = TransformerBlock(d_model, num_heads, d_ff, max_seq_len, theta)
+    block.load_state_dict({
+        'attention.wq': weights['attn.q_proj.weight'],
+        'attention.wk': weights['attn.k_proj.weight'],
+        'attention.wv': weights['attn.v_proj.weight'],
+        'attention.wo': weights['attn.output_proj.weight'],
+        'att_norm.gains': weights['ln1.weight'],
+        'ffn_norm.gains': weights['ln2.weight'],
+        'swiglu.w1': weights['ffn.w1.weight'],
+        'swiglu.w2': weights['ffn.w2.weight'],
+        'swiglu.w3': weights['ffn.w3.weight']
+    })
+    return block(in_features)
 
 
 def run_transformer_lm(
@@ -388,7 +401,30 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    model = TransformerLM(vocab_size, context_length, d_model, num_layers, num_heads, d_ff, rope_theta)
+
+    state_dict = {
+        'embed.weights': weights['token_embeddings.weight'],
+        'norm.gains': weights['ln_final.weight'],
+        'linear.weights': weights['lm_head.weight']
+    }
+    
+    for l in range(num_layers):
+        state_dict.update({
+            f'transformer_layers.{l}.attention.wq': weights[f'layers.{l}.attn.q_proj.weight'],
+            f'transformer_layers.{l}.attention.wk': weights[f'layers.{l}.attn.k_proj.weight'],
+            f'transformer_layers.{l}.attention.wv': weights[f'layers.{l}.attn.v_proj.weight'],
+            f'transformer_layers.{l}.attention.wo': weights[f'layers.{l}.attn.output_proj.weight'],
+            f'transformer_layers.{l}.att_norm.gains': weights[f'layers.{l}.ln1.weight'],
+            f'transformer_layers.{l}.ffn_norm.gains': weights[f'layers.{l}.ln2.weight'],
+            f'transformer_layers.{l}.swiglu.w1': weights[f'layers.{l}.ffn.w1.weight'],
+            f'transformer_layers.{l}.swiglu.w2': weights[f'layers.{l}.ffn.w2.weight'],
+            f'transformer_layers.{l}.swiglu.w3': weights[f'layers.{l}.ffn.w3.weight']
+        })
+
+    model.load_state_dict(state_dict)
+
+    return model(in_indices)
 
 
 def run_rmsnorm(
@@ -428,7 +464,7 @@ def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
         Float[Tensor,"..."]: of with the same shape as `in_features` with the output of applying
         SiLU to each element.
     """
-    raise NotImplementedError
+    return silu(in_features)
 
 
 def run_get_batch(

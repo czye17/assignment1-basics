@@ -21,6 +21,9 @@ class Embedding(nn.Module):
     def forward(self, token_ids: torch.Tensor):
         return self.weights[token_ids]
 
+def silu(x):
+    return einsum(x, torch.sigmoid(x), '..., ... -> ...')
+
 class SwiGLU(nn.Module):
     def __init__(self, d_model, d_ff, device=None, dtype=None):
         super().__init__()
@@ -33,7 +36,9 @@ class SwiGLU(nn.Module):
         x1 = einsum(x, self.w1, '... d_model, d_ff d_model -> ... d_ff')
         x3 = einsum(x, self.w3, '... d_model, d_ff d_model -> ... d_ff')
 
-        silu = einsum(x1, torch.sigmoid(x1), '..., ... -> ...')
-        gate = einsum(silu, x3, '..., ... -> ...')
+        x_silu = silu(x1)
+        gate = einsum(x_silu, x3, '..., ... -> ...')
         out = einsum(gate, self.w2, '... d_ff, d_model d_ff -> ... d_model')
         return out
+
+

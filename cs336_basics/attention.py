@@ -7,6 +7,8 @@ import torch
 import torch.nn as nn
 
 from cs336_basics.rope import RoPE
+from cs336_basics.norm import RMSNorm
+from cs336_basics.linear import Linear, SwiGLU, Embedding
 
 def softmax(tensor: torch.Tensor, dim):
     maxes = torch.max(tensor, dim=dim).values.unsqueeze(dim)
@@ -68,10 +70,10 @@ class MultiHeadAttentionRoPE(nn.Module):
         theta = 10000 if theta is None else theta
         self.rope = RoPE(theta, head_dim, max_seq_len, device=device)
 
-    def forward(self, x, positions):
+    def forward(self, x, in_positions=None):
         seq_len = x.shape[-2]
         mask = torch.tril(torch.ones((seq_len, seq_len))).bool().to(device=x.device)
-        positions = torch.arange(seq_len).to(device=x.device)
+        positions = torch.arange(seq_len).to(device=x.device) if in_positions is None else in_positions
         
         q = einsum(x, self.wq, '... d_model, embed_dim d_model -> ... embed_dim')
         q = rearrange(q, '... seq (h d_k) -> ... h seq d_k', h=self.num_heads)
@@ -86,3 +88,43 @@ class MultiHeadAttentionRoPE(nn.Module):
 
         att = rearrange(scaled_dot_attention(q_rope, k_rope, v, mask), '... h seq d_v -> ... seq (h d_v)')
         return einsum(att, self.wo, '... seq embed_dim, d_model embed_dim -> ... seq d_model')
+
+
+class TransformerBlock(nn.Module):
+    def __init__(self, d_model, num_heads, d_ff, max_seq_len, theta, device=None, dtype=None):
+        super().__init__()
+        self.attention = MultiHeadAttentionRoPE(d_model, num_heads, max_seq_len, theta, device, dtype)
+        self.swiglu = SwiGLU(d_model, d_ff, device, dtype)
+        self.att_norm = RMSNorm(d_model, eps=1e-5)
+        self.ffn_norm = RMSNorm(d_model, eps=1e-5)
+
+    def forward(self, x):
+        att = self.attention(self.att_norm(x))
+        x1 = x + att
+        ffn = self.swiglu(self.ffn_norm(x1))
+        x2 = x1 + ffn
+        return x2
+
+
+class TransformerLM(nn.Module):
+    def __init__(self, vocab_size: int,
+        context_length: int,
+        d_model: int,
+        num_layers: int,
+        num_heads: int,
+        d_ff: int,
+        rope_theta: float, device=None, dtype=None):
+        super().__init__()
+
+        self.embed = Embedding(vocab_size, d_model, device, dtype)
+        self.transformer_layers = nn.ModuleList([TransformerBlock(d_model, num_heads, d_ff, context_length, rope_theta, device, dtype) for _ in range(num_layers)])
+        self.norm = RMSNorm(d_model, 1e-5, device, dtype)
+        self.linear = Linear(d_model, vocab_size, device, dtype)
+
+    def forward(self, x):
+        embed = self.embed(x)
+        for layer in self.transformer_layers:
+            embed = layer(embed)
+        norm_embed = self.norm(embed)
+        out = self.linear(norm_embed)
+        return out
