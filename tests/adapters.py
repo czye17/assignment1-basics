@@ -16,7 +16,7 @@ from cs336_basics.linear import Linear, Embedding, SwiGLU, silu
 from cs336_basics.norm import RMSNorm
 from cs336_basics.rope import RoPE
 from cs336_basics.attention import softmax, scaled_dot_attention, MultiHeadAttention, MultiHeadAttentionRoPE, TransformerBlock, TransformerLM
-
+from cs336_basics.optim import cross_entropy
 
 def run_linear(
     d_in: int,
@@ -521,7 +521,7 @@ def run_cross_entropy(
     Returns:
         Float[Tensor, ""]: The average cross-entropy loss across examples.
     """
-    raise NotImplementedError
+    return cross_entropy(inputs, targets)
 
 
 def run_gradient_clipping(parameters: Iterable[torch.nn.Parameter], max_l2_norm: float) -> None:
