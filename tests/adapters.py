@@ -16,7 +16,7 @@ from cs336_basics.linear import Linear, Embedding, SwiGLU, silu
 from cs336_basics.norm import RMSNorm
 from cs336_basics.rope import RoPE
 from cs336_basics.attention import softmax, scaled_dot_attention, MultiHeadAttention, MultiHeadAttentionRoPE, TransformerBlock, TransformerLM
-from cs336_basics.optim import cross_entropy
+from cs336_basics.optim import cross_entropy, AdamW
 
 def run_linear(
     d_in: int,
@@ -540,7 +540,7 @@ def get_adamw_cls() -> Any:
     """
     Returns a torch.optim.Optimizer that implements AdamW.
     """
-    raise NotImplementedError
+    return AdamW
 
 
 def run_get_lr_cosine_schedule(
