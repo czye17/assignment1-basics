@@ -5,6 +5,7 @@ import torch
 
 from collections.abc import Callable
 from typing import Optional
+from einops import einsum, rearrange
 
 def cross_entropy(logits, target):
     # logit  (... seq vocab)
@@ -56,7 +57,7 @@ class AdamW(torch.optim.Optimizer):
 
                 m = beta1 * m + (1 - beta1) * grad
                 v = beta2 * v + (1 - beta2) * (grad * grad)
-
+    
                 p.data -= lr_t * m / (torch.sqrt(v) + eps)
 
                 state['m'] = m
@@ -84,3 +85,26 @@ class SGD(torch.optim.Optimizer):
                 p.data -= lr / math.sqrt(t + 1) * grad # Update weight tensor in-place.
                 state["t"] = t + 1 # Increment iteration number.
         return loss
+
+def lr_schedule(t, lr_max, lr_min, warmup, t_c):
+    if t < warmup:
+        return (t / warmup) * lr_max
+    elif t > t_c:
+        return lr_min
+    else:
+        return lr_min + (lr_max - lr_min) * (1 + math.cos(((t - warmup)/(t_c - warmup))*math.pi)) / 2
+
+def gradient_clipping(params, bound):
+    ell_2_norm = 0
+    for p in params:
+        if p.grad is None:
+            continue
+        grad = p.grad.data
+        ell_2_norm += torch.sum(einsum(grad, grad, '..., ... -> ...'))
+
+    if math.sqrt(ell_2_norm) > bound:
+        scale = bound / (math.sqrt(ell_2_norm) + 1e-6)
+        for p in params:
+            if p.grad is None:
+                continue
+            p.grad.data *= scale
