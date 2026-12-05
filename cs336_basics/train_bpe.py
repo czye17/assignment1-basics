@@ -359,9 +359,9 @@ if __name__ == '__main__':
     # tracemalloc.start()
     start_time = time.perf_counter()
 
-    # train_tiny_stories()
+    train_tiny_stories()
     # train_owt()
-    train_sample()
+    # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     # current_mem, peak_mem = tracemalloc.get_traced_memory()
