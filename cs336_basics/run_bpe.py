@@ -111,8 +111,8 @@ class BPETokenizer():
             for start, end in zip(boundaries[:-1], boundaries[1:]):
                 f.seek(start)
                 chunk = f.read(end - start).decode("utf-8", errors="ignore")
-                chunk_tokens = np.array(self.encode(chunk), dtype=unit16)
-                f.write(chunk_tokens.tobytes())
+                chunk_tokens = np.array(self.encode(chunk), dtype=np.uint16)
+                out.write(chunk_tokens.tobytes())
                 total_tokens += len(chunk_tokens)
 
         file_size = os.path.getsize(input_path)
