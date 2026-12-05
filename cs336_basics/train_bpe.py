@@ -33,12 +33,13 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], paral
             pretoken_counts = init_bpe_no_special(input_path)
         else:
             pretoken_counts = init_bpe(input_path, special_pat)
-        pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
     else:
         # Parallel
         boundaries = get_boundaries(input_path, special_pat)
         results = run_parallel(input_path, special_pat, boundaries)
-        pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = aggregate_results(vocab, results)
+        pretoken_counts = aggregate_results(vocab, results)
+
+    pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
 
     return train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size)
 
@@ -55,7 +56,7 @@ def run_parallel(input_path, special_pat, chunk_boundaries):
 
 def aggregate_results(vocab, results):
     if PROFILE: 
-        print(f'----- aggregating data structures -----')
+        print(f'----- aggregating counts -----')
         start_time = time.perf_counter()
 
     pretoken_counts = defaultdict(int)
@@ -63,11 +64,9 @@ def aggregate_results(vocab, results):
         for pretok, c in pretok_count.items():
             pretoken_counts[pretok] += c
 
-    pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
+    if PROFILE: print(f'counts aggregated in {time.perf_counter() - start_time:.4f}s')
 
-    if PROFILE: print(f'data structures initialized in {time.perf_counter() - start_time:.4f}s')
-
-    return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
+    return pretoken_counts
 
 
 def get_data_structures_from_pretoken_counts(pretoken_counts, vocab):
@@ -362,8 +361,8 @@ if __name__ == '__main__':
     start_time = time.perf_counter()
 
     # train_tiny_stories()
-    train_owt()
-    # train_sample()
+    # train_owt()
+    train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     # current_mem, peak_mem = tracemalloc.get_traced_memory()
