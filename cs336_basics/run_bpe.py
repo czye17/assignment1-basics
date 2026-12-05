@@ -2,10 +2,12 @@ import os
 import pdb
 import pickle
 import regex as re
+import numpy as np
 
 from collections.abc import Iterable, Iterator
 
 from cs336_basics.train_bpe import PAT, get_segments
+from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 DEBUG_ENCODE = 0
 DEBUG_DECODE = False
@@ -99,6 +101,24 @@ class BPETokenizer():
         return self.encode(text)
 
 
+    def encode_large_file(self, input_path, dump_path):
+        with open(input_path, 'rb') as f:
+            num_chunks = min(64, os.cpu_count())
+            boundaries = find_chunk_boundaries(f, num_chunks, self.special_pat)
+
+        total_tokens = 0
+        with open(dump_path, 'wb') as out:
+            for start, end in zip(boundaries[:-1], boundaries[1:]):
+                f.seek(start)
+                chunk = f.read(end - start).decode("utf-8", errors="ignore")
+                chunk_tokens = np.array(self.encode(chunk), dtype=unit16)
+                f.write(chunk_tokens.tobytes())
+                total_tokens += len(chunk_tokens)
+
+        file_size = os.path.getsize(input_path)
+        print(f'compression ratio on {os.path.basename(input_path)} to {os.path.basename(dump_path)}: {(total_tokens/file_size)*100:.2f}%')
+
+
     def decode(self, ids: list[int]) -> str:
         if DEBUG_DECODE: pdb.set_trace()
         return b''.join([self.vocab[id] for id in ids]).decode('utf-8')
@@ -112,16 +132,32 @@ def run_tokenizer_on_samples(vocab_path, merge_path, sample_path):
     print(f'compression ratio of {os.path.basename(vocab_path)} on {os.path.basename(sample_path)}: {comp_ratio*100:.2f}%')
 
 
+def tokenize_training_set(vocab_path, merge_path, dataset_path, dump_path):
+    tokenizer = BPETokenizer.from_files(vocab_path, merge_path, ['<|endoftext|>'])
+    tokenizer.encode_large_file(dataset_path, dump_path)
+
+
 if __name__ == '__main__':
     tiny_stories_vocab = '/czye/cs336/ass1/tiny_stories_vocab.pkl'
     tiny_stories_merges = '/czye/cs336/ass1/tiny_stories_merges.pkl'
+
     owt_vocab = '/czye/cs336/ass1/owt_vocab.pkl'
     owt_merges = '/czye/cs336/ass1/owt_merges.pkl'
+
     tiny_stories_sample = '/workspace/assignment1-basics/tests/fixtures/tinystories_sample.txt'
     owt_sample = '/workspace/assignment1-basics/tests/fixtures/owt_sample.txt'
 
+    tiny_stories_train = '/czye/data/TinyStoriesV2-GPT4-train.txt'
+    owt_train = '/czye/data/owt_train.txt'
+
+    print(f'---- comparing compression ratios ----')
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
 
     run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
     run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
+
+    print(f'---- tokenizing training datasets')
+    tokenize_training_set(tiny_stories_vocab, tiny_stories_merges, tiny_stories_train)
+    tokenize_training_set(owt_vocab, owt_merges, owt_train)
+
