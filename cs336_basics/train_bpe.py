@@ -308,8 +308,22 @@ def train_tiny_stories():
         pickle.dump(merges, f)
 
 
+def train_owt():
+    OWT_TRAIN_PATH = '/czye/data/owt_train.txt'
+    print(f'input: {OWT_TRAIN_PATH}')
+    vocab, merges = train_bpe(OWT_TRAIN_PATH, 32000, special_tokens=['<|endoftext|>'])
+
+    OWT_VOCAB_PATH = '/czye/cs336/ass1/owt_vocab.pkl'
+    with open(OWT_VOCAB_PATH, 'wb') as f:
+        pickle.dump(vocab, f)
+    
+    OWT_MERGE_PATH = '/czye/cs336/ass1/owt_merges.pkl'
+    with open(OWT_MERGE_PATH, 'wb') as f:
+        pickle.dump(merges, f)
+
+
 def train_sample():
-    SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/tinystories_sample_5M.txt'
+    SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=True)
     return vocab, merges 
 
@@ -323,7 +337,8 @@ if __name__ == '__main__':
     # tracemalloc.start()
     start_time = time.perf_counter()
 
-    train_tiny_stories()
+    # train_tiny_stories()
+    train_owt()
     # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
