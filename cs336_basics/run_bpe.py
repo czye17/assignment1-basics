@@ -118,7 +118,7 @@ if __name__ == '__main__':
     owt_vocab = '/czye/cs336/ass1/owt_vocab.pkl'
     owt_merges = '/czye/cs336/ass1/owt_merges.pkl'
     tiny_stories_sample = '/workspace/assignment1-basics/tests/fixtures/tinystories_sample.txt'
-    owt_sample = '/workspace/assignment1-basics/tests/fixtures/tinystories_sample.txt'
+    owt_sample = '/workspace/assignment1-basics/tests/fixtures/owt_sample.txt'
 
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
