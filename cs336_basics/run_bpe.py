@@ -106,15 +106,15 @@ class BPETokenizer():
             num_chunks = min(64, os.cpu_count())
             boundaries = find_chunk_boundaries(f, num_chunks, self.special_pat)
 
-        total_tokens = 0
-        with open(dump_path, 'wb') as out:
-            for start, end in zip(boundaries[:-1], boundaries[1:]):
-                print(f'{total_tokens} tokens complete...')
-                f.seek(start)
-                chunk = f.read(end - start).decode("utf-8")
-                chunk_tokens = np.array(self.encode(chunk), dtype=np.uint16)
-                out.write(chunk_tokens.tobytes())
-                total_tokens += len(chunk_tokens)
+            total_tokens = 0
+            with open(dump_path, 'wb') as out:
+                for start, end in zip(boundaries[:-1], boundaries[1:]):
+                    print(f'{total_tokens} tokens complete...')
+                    f.seek(start)
+                    chunk = f.read(end - start).decode("utf-8")
+                    chunk_tokens = np.array(self.encode(chunk), dtype=np.uint16)
+                    out.write(chunk_tokens.tobytes())
+                    total_tokens += len(chunk_tokens)
 
         file_size = os.path.getsize(input_path)
         print(f'compression ratio on {os.path.basename(input_path)} to {os.path.basename(dump_path)}: {(total_tokens/file_size)*100:.2f}%')
