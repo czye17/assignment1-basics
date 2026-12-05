@@ -54,12 +54,18 @@ def run_parallel(input_path, special_pat, chunk_boundaries):
 
 
 def aggregate_results(vocab, results):
+    if PROFILE: 
+        print(f'----- Aggregating Data Structures -----')
+        start_time = time.perf_counter()
+
     pretoken_counts = defaultdict(int)
     for pretok_count in results:
         for pretok, c in pretok_count.items():
             pretoken_counts[pretok] += c
 
     pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
+
+    if PROFILE: print(f'Data Structures initialized in {time.perf_counter() - start_time:.4f}s')
 
     return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
@@ -87,7 +93,7 @@ def get_data_structures_from_pretoken_counts(pretoken_counts, vocab):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         # num_processes = os.cpu_count()
-        num_processes = 8
+        num_processes = 16
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -112,6 +118,7 @@ def init_bpe(input_path, special_pat):
     if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
     return pretoken_counts
+
 
 def init_bpe_no_special(input_path):
     if PROFILE: print(f'---- Reading Chunk ----')
@@ -348,10 +355,6 @@ def train_sample():
     SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/TinyStoriesV2-GPT4-valid.txt'
     vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=True)
     return vocab, merges 
-
-# def train_owt():
-#     OWT_TRAIN_PATH = '/czye/data/owt_train.txt'
-#     vocab, merges = train_bpe(OWT_TRAIN_PATH, 10000, special_tokens=['<|endoftext|>'])
 
 
 if __name__ == '__main__':
