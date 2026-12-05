@@ -82,8 +82,8 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        num_processes = os.cpu_count()
-        # num_processes = 4
+        # num_processes = os.cpu_count()
+        num_processes = 16
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -299,11 +299,11 @@ def train_tiny_stories():
 
     # pdb.set_trace()
 
-    TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
+    TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/tiny_stories_vocab.pkl'
     with open(TINY_STORIES_VOCAB_PATH, 'wb') as f:
         pickle.dump(vocab, f)
     
-    TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/TinyStoriesMerges.pkl'
+    TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/tiny_stories_merges.pkl'
     with open(TINY_STORIES_MERGE_PATH, 'wb') as f:
         pickle.dump(merges, f)
 
@@ -324,7 +324,7 @@ def train_owt():
 
 def train_sample():
     SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/TinyStoriesV2-GPT4-valid.txt'
-    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=True)
+    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=False)
     return vocab, merges 
 
 # def train_owt():
@@ -338,8 +338,8 @@ if __name__ == '__main__':
     start_time = time.perf_counter()
 
     # train_tiny_stories()
-    train_owt()
-    # train_sample()
+    # train_owt()
+    train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     # current_mem, peak_mem = tracemalloc.get_traced_memory()
