@@ -36,8 +36,7 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], paral
     else:
         # Parallel
         boundaries = get_boundaries(input_path, special_pat)
-        results = run_parallel(input_path, special_pat, boundaries)
-        pretoken_counts = aggregate_results(results)
+        pretoken_counts = run_parallel(input_path, special_pat, boundaries)
 
     pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
 
@@ -47,25 +46,13 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], paral
 def run_parallel(input_path, special_pat, chunk_boundaries):
     pairs = list(zip(chunk_boundaries[:-1], chunk_boundaries[1:]))
     worker_fn = partial(process_chunk, input_path, special_pat)
+    pretoken_counts = defaultdict(int)
     
     with mp.Pool(processes=len(pairs)) as pool:
-        results = pool.map(worker_fn, pairs)
+        for res in pool.imap_unordered(worker_fn, pairs):
+            for pretok, c in res.items():
+                pretoken_counts[pretok] += c
         
-    return results
-
-
-def aggregate_results(results):
-    if PROFILE: 
-        print(f'----- aggregating counts -----')
-        start_time = time.perf_counter()
-
-    pretoken_counts = defaultdict(int)
-    for pretok_count in results:
-        for pretok, c in pretok_count.items():
-            pretoken_counts[pretok] += c
-
-    if PROFILE: print(f'counts aggregated in {time.perf_counter() - start_time:.4f}s')
-
     return pretoken_counts
 
 
@@ -361,12 +348,12 @@ if __name__ == '__main__':
     start_time = time.perf_counter()
 
     # train_tiny_stories()
-    # train_owt()
-    train_sample()
+    train_owt()
+    # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
     # current_mem, peak_mem = tracemalloc.get_traced_memory()
     # tracemalloc.stop()
 
-    print(f"tokenizer training ime: {elapsed_time:.4f} seconds")
+    print(f"tokenizer training time: {elapsed_time:.4f} seconds")
     # print(f"Peak Memory: {peak_mem / 1024 / 1024:.2f} MB")
