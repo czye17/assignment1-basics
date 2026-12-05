@@ -4,6 +4,7 @@ import tracemalloc
 import pickle
 import regex as re
 
+import os
 import multiprocessing as mp
 from functools import partial
 
@@ -15,38 +16,40 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
-PROFILE = False
+PROFILE = True
 
-def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str]): 
+def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], parallel=True): 
     vocab = init_vocab(special_tokens)
-    if special_tokens is None:
-        # Sequential
-        with open(input_path, 'r') as f:
-            text = f.read()
-        
-        pretoken_counts = defaultdict(int)
-        pretoken_to_tokens = {}
-        pair_to_pretoken_cnts = {}
-        init_segment(text, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
-        pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
-        pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
 
+    if special_tokens is not None:
+        special_tokens = sorted(special_tokens, key=len, reverse=True)
+        special_pat = re.compile(b'|'.join([re.escape(s.encode('utf-8')) for s in special_tokens]))
+    
+    if (special_tokens is None) or (parallel==False):
+        # Sequential
+        with open(input_path, 'rb') as file:
+            file.seek(0, os.SEEK_END)
+            file_size = file.tell()
+
+        if special_tokens is None:
+            pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = process_chunk_no_special(input_path)
+        else:
+            pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = process_chunk(input_path, special_pat, (0, file_size))
+        
         count_heap = MaxHeap()
         for pair, cnt in pair_counts.items():
             count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
     else:
         # Parallel
-        special_tokens = sorted(special_tokens, key=len, reverse=True)
-        special_pat = re.compile(b'|'.join([re.escape(s.encode('utf-8')) for s in special_tokens]))
         boundaries = get_boundaries(input_path, special_pat)
-        results = run_parallel(input_path, vocab, special_pat, boundaries)
+        results = run_parallel(input_path, special_pat, boundaries)
         pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken = aggregate_results(vocab, results)
 
     return train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size)
     
-def run_parallel(input_path, vocab, special_pat, chunk_boundaries):
+def run_parallel(input_path, special_pat, chunk_boundaries):
     pairs = list(zip(chunk_boundaries[:-1], chunk_boundaries[1:]))
-    worker_fn = partial(process_chunk, input_path, vocab, special_pat)
+    worker_fn = partial(process_chunk, input_path, special_pat)
     
     with mp.Pool(processes=len(pairs)) as pool:
         results = pool.map(worker_fn, pairs)
@@ -79,12 +82,36 @@ def aggregate_results(vocab, results):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        # num_processes = 128
-        num_processes = 4
+        num_processes = os.cpu_count()
+        # num_processes = 4
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
-def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
+def process_chunk_no_special(input_path) -> dict:
+    if PROFILE: print(f'---- Reading Chunk ----')
+    start_time = time.perf_counter()
+    
+    with open(input_path, "r") as f:
+        text = f.read()
+
+    if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'---- Segmenting and Pretokenizing ----')
+    start_time = time.perf_counter()
+    
+    start_time = time.perf_counter()
+    pretoken_counts = defaultdict(int)
+    pretoken_to_tokens = {}
+    pair_to_pretoken_cnts = {}
+
+    init_segment(text, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
+
+    pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
+    pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
+    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+
+    return pair_counts, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
+
+def process_chunk(input_path, special_pat, bounds) -> dict:
     start, end = bounds
     if PROFILE: print(f'---- Reading Chunk ----')
     start_time = time.perf_counter()
@@ -103,14 +130,17 @@ def process_chunk(input_path, vocab, special_pat, bounds) -> dict:
     pretoken_to_tokens = {}
     pair_to_pretoken_cnts = {}
 
+    if PROFILE:
+        regex_time, process_time = 0, 0
     for seg in segments:
-        init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
-    
-        pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
-        count_heap = MaxHeap()
-        for pair, cnt in pair_counts.items():
-            count_heap.update_key(pair, (cnt, vocab[pair[0]], vocab[pair[1]]))
+       rt, pt = init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts)
+       if PROFILE: 
+           regex_time += rt
+           process_time += pt
 
+    if PROFILE: print(f'Regex Parsed in {regex_time:.2f}s and Processed in {process_time:.2f}s')
+
+    pair_counts = get_pair_counts(pretoken_counts, pair_to_pretoken_cnts)
     pair_to_pretoken = key_dict_to_set(pair_to_pretoken_cnts)
     if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
@@ -156,9 +186,18 @@ def key_dict_to_set(dict_dict):
 
 def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts):
     matches = re.finditer(PAT, seg)
+    if PROFILE:
+        regex_time = 0
+        pretoken_time = 0
+        regex_start = time.perf_counter()
     for m in matches:
         pretok = m.group()
         pretoken_counts[pretok] += 1
+
+        if PROFILE:
+            regex_time += time.perf_counter() - regex_start
+            pretoken_start = time.perf_counter()
+        
         if pretoken_counts[pretok] == 1:
             bytestring = list(pretok.encode('utf-8'))
             pretoken_to_tokens[pretok] = bytestring
@@ -167,6 +206,12 @@ def init_segment(seg, pretoken_counts, pretoken_to_tokens, pair_to_pretoken_cnts
                 if pair not in pair_to_pretoken_cnts:
                     pair_to_pretoken_cnts[pair] = defaultdict(int)
                 pair_to_pretoken_cnts[pair][pretok] += 1
+
+        if PROFILE:
+            pretoken_time += time.perf_counter() - pretoken_start
+            regex_start = time.perf_counter()
+
+    return regex_time, pretoken_time
 
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
     merges = []
@@ -256,16 +301,16 @@ def train_tiny_stories():
 
     TINY_STORIES_VOCAB_PATH = '/czye/cs336/ass1/TinyStoriesVocab.pkl'
     with open(TINY_STORIES_VOCAB_PATH, 'wb') as f:
-        pickle.dumps(vocab, f)
+        pickle.dump(vocab, f)
     
     TINY_STORIES_MERGE_PATH = '/czye/cs336/ass1/TinyStoriesMerges.pkl'
     with open(TINY_STORIES_MERGE_PATH, 'wb') as f:
-        pickle.dumps(merges, f)
+        pickle.dump(merges, f)
 
 
 def train_sample():
-    SAMPLE_PATH = '/Users/christopherye/Documents/UCSD/Classes/cs336/assignment1-basics/tests/fixtures/tinystories_sample_5M.txt'
-    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'])
+    SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/tinystories_sample_5M.txt'
+    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=True)
     return vocab, merges 
 
 # def train_owt():
@@ -275,15 +320,15 @@ def train_sample():
 
 if __name__ == '__main__':
     print(f'---- TRAINING TOKENIZER ----')
-    tracemalloc.start()
+    # tracemalloc.start()
     start_time = time.perf_counter()
 
     train_tiny_stories()
     # train_sample()
 
     elapsed_time = time.perf_counter() - start_time
-    current_mem, peak_mem = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    # current_mem, peak_mem = tracemalloc.get_traced_memory()
+    # tracemalloc.stop()
 
     print(f"Time: {elapsed_time:.4f} seconds")
-    print(f"Peak Memory: {peak_mem / 1024 / 1024:.2f} MB")
+    # print(f"Peak Memory: {peak_mem / 1024 / 1024:.2f} MB")
