@@ -1,4 +1,6 @@
+import os
 import pdb
+import pickle
 import regex as re
 
 from collections.abc import Iterable, Iterator
@@ -27,8 +29,16 @@ class BPETokenizer():
                     self.vocab[len(vocab)] = spec_bytes
                     self.rev_vocab[spec_bytes] = len(vocab)
 
+
+    @classmethod
     def from_files(cls, vocab_path, merges_path, special_tokens=None):
-        pass
+        with open(vocab_path, 'rb') as f:
+            vocab = pickle.load(f)
+        with open(merges_path, 'rb') as f:
+            merges = pickle.load(f)
+
+        return cls(vocab, merges, special_tokens)
+
 
     def encode(self, text: str) -> list[int]:
         tokens = []
@@ -47,6 +57,7 @@ class BPETokenizer():
 
         if DEBUG_ENCODE >= 1: pdb.set_trace()
         return tokens
+
 
     def merge_pretoken(self, pretoken: str) -> list[int]:
         tokens = [bytes([b]) for b in pretoken.encode('utf-8')]
@@ -74,15 +85,42 @@ class BPETokenizer():
         if DEBUG_ENCODE >= 3: pdb.set_trace()
         return ids
 
+
     def encode_iterable(self, iterable: Iterable[str]) -> Iterator[int]:
         for s in iterable:
             for t in self.encode(s):
                 yield t
+
+
+    def encode_small_file(self, input_path):
+        with open(input_path, 'r') as f:
+            text = f.read()
+
+        return self.encode(text)
+
 
     def decode(self, ids: list[int]) -> str:
         if DEBUG_DECODE: pdb.set_trace()
         return b''.join([self.vocab[id] for id in ids]).decode('utf-8')
 
 
+def run_tokenizer_on_samples(vocab_path, merge_path, sample_path):
+    tokenizer = BPETokenizer.from_files(vocab_path, merge_path, ['<|endoftext|>'])
+    tokens = tokenizer.encode_small_file(sample_path)
+    file_size = os.path.getsize(sample_path)
+    comp_ratio = tokens/file_size
+    print(f'compression ratio of {os.path.basename(vocab_path)} on {os.path.basename(sample_path)}: {comp_ratio*100:.2f}%')
+
+
 if __name__ == '__main__':
-    pass
+    tiny_stories_vocab = '/czye/cs336/ass1/tiny_stories_vocab.pkl'
+    tiny_stories_merges = '/czye/cs336/ass1/tiny_stories_merges.pkl'
+    owt_vocab = '/czye/cs336/ass1/owt_vocab.pkl'
+    owt_merges = '/czye/cs336/ass1/owt_merges.pkl'
+    tiny_stories_sample = '/workspace/assignment1-basics/tests/fixtures/tinystories_sample.txt'
+    owt_sample = '/workspace/assignment1-basics/tests/fixtures/tinystories_sample.txt'
+
+    run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
+    run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
+    run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
+    run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
