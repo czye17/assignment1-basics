@@ -83,7 +83,7 @@ def aggregate_results(vocab, results):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         # num_processes = os.cpu_count()
-        num_processes = 16
+        num_processes = 1
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
