@@ -37,7 +37,7 @@ def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], paral
         # Parallel
         boundaries = get_boundaries(input_path, special_pat)
         results = run_parallel(input_path, special_pat, boundaries)
-        pretoken_counts = aggregate_results(vocab, results)
+        pretoken_counts = aggregate_results(results)
 
     pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
 
@@ -54,7 +54,7 @@ def run_parallel(input_path, special_pat, chunk_boundaries):
     return results
 
 
-def aggregate_results(vocab, results):
+def aggregate_results(results):
     if PROFILE: 
         print(f'----- aggregating counts -----')
         start_time = time.perf_counter()
