@@ -32,6 +32,8 @@ class BPETokenizer():
                     self.vocab[len(vocab)] = spec_bytes
                     self.rev_vocab[spec_bytes] = len(vocab)
 
+        self.pretoken_cache = {}
+
 
     @classmethod
     def from_files(cls, vocab_path, merges_path, special_tokens=None):
@@ -63,6 +65,9 @@ class BPETokenizer():
 
 
     def merge_pretoken(self, pretoken: str) -> list[int]:
+        if pretoken in self.pretoken_cache:
+            return self.pretoken_cache[pretoken]
+        
         tokens = [bytes([b]) for b in pretoken.encode('utf-8')]
         if DEBUG_ENCODE >= 2: pdb.set_trace()
 
@@ -86,6 +91,7 @@ class BPETokenizer():
 
         ids = [self.rev_vocab[tok] for tok in tokens]
         if DEBUG_ENCODE >= 3: pdb.set_trace()
+        self.pretoken_cache[pretoken] = ids
         return ids
 
 
