@@ -108,7 +108,7 @@ def run_tokenizer_on_samples(vocab_path, merge_path, sample_path):
     tokenizer = BPETokenizer.from_files(vocab_path, merge_path, ['<|endoftext|>'])
     tokens = tokenizer.encode_small_file(sample_path)
     file_size = os.path.getsize(sample_path)
-    comp_ratio = tokens/file_size
+    comp_ratio = len(tokens)/file_size
     print(f'compression ratio of {os.path.basename(vocab_path)} on {os.path.basename(sample_path)}: {comp_ratio*100:.2f}%')
 
 
