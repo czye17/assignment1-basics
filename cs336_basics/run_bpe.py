@@ -130,7 +130,7 @@ class BPETokenizer():
         file_size = os.path.getsize(input_path)
         throughput = file_size / elapsed_time
         print(f'compression ratio on {os.path.basename(input_path)} to {os.path.basename(dump_path)}: {(total_tokens/file_size)*100:.2f}%')
-        print(f'throughput: {throughput:,.2f} bytes/s')
+        print(f'throughput: {throughput/1e6:,.4f} MB/s')
 
 
     def decode(self, ids: list[int]) -> str:
