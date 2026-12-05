@@ -1,5 +1,6 @@
 import os
 import pdb
+import time
 import pickle
 import regex as re
 import numpy as np
@@ -102,6 +103,9 @@ class BPETokenizer():
 
 
     def encode_large_file(self, input_path, dump_path):
+        print(f'tokenizing {os.path.basename(input_path)}')
+        start_time = time.perf_counter()
+    
         with open(input_path, 'rb') as f:
             num_chunks = min(64, os.cpu_count())
             boundaries = find_chunk_boundaries(f, num_chunks, self.special_pat)
@@ -116,8 +120,11 @@ class BPETokenizer():
                     out.write(chunk_tokens.tobytes())
                     total_tokens += len(chunk_tokens)
 
+        elapsed_time = time.perf_counter() - start_time
         file_size = os.path.getsize(input_path)
+        throughput = file_size / elapsed_time
         print(f'compression ratio on {os.path.basename(input_path)} to {os.path.basename(dump_path)}: {(total_tokens/file_size)*100:.2f}%')
+        print(f'throughput: {throughput:,.2f} bytes/s')
 
 
     def decode(self, ids: list[int]) -> str:
