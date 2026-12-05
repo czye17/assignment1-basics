@@ -109,8 +109,9 @@ class BPETokenizer():
         total_tokens = 0
         with open(dump_path, 'wb') as out:
             for start, end in zip(boundaries[:-1], boundaries[1:]):
+                print(f'{total_tokens} tokens complete...')
                 f.seek(start)
-                chunk = f.read(end - start).decode("utf-8", errors="ignore")
+                chunk = f.read(end - start).decode("utf-8")
                 chunk_tokens = np.array(self.encode(chunk), dtype=np.uint16)
                 out.write(chunk_tokens.tobytes())
                 total_tokens += len(chunk_tokens)
