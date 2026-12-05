@@ -167,14 +167,14 @@ if __name__ == '__main__':
     tiny_stories_dump = '/czye/cs336/ass1/tiny_stories_tokens.bin'
     owt_dump = '/czye/cs336/ass1/owt_tokens.bin'
 
-    print(f'---- comparing compression ratios ----')
-    run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
-    run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
+    # print(f'---- comparing compression ratios ----')
+    # run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
+    # run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
 
-    run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
-    run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
+    # run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
+    # run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
 
     print(f'---- tokenizing training datasets')
-    tokenize_training_set(tiny_stories_vocab, tiny_stories_merges, tiny_stories_train, tiny_stories_dump)
+    # tokenize_training_set(tiny_stories_vocab, tiny_stories_merges, tiny_stories_train, tiny_stories_dump)
     tokenize_training_set(owt_vocab, owt_merges, owt_train, owt_dump)
 
