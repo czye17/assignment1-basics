@@ -17,7 +17,7 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 PAT_RE = re.compile(PAT)
-PROFILE = False
+PROFILE = True
 
 
 def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], parallel=True): 
@@ -87,7 +87,7 @@ def get_data_structures_from_pretoken_counts(pretoken_counts, vocab):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         # num_processes = os.cpu_count()
-        num_processes = 1
+        num_processes = 8
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
@@ -346,7 +346,7 @@ def train_owt():
 
 def train_sample():
     SAMPLE_PATH = '/Users/christopherye/code/cs336/assignment1-basics/tests/fixtures/TinyStoriesV2-GPT4-valid.txt'
-    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=False)
+    vocab, merges = train_bpe(SAMPLE_PATH, 1000, special_tokens=['<|endoftext|>'], parallel=True)
     return vocab, merges 
 
 # def train_owt():
