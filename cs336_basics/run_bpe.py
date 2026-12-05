@@ -122,5 +122,6 @@ if __name__ == '__main__':
 
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
     run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, owt_sample)
-    run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
+
     run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
+    run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
