@@ -19,4 +19,3 @@ if __name__ == '__main__':
     OWT_VOCAB_PATH = '/czye/cs336/ass1/owt_vocab.pkl'
     owt_longest = get_longest_token(OWT_VOCAB_PATH)
     print(f'OWT Longest Token: {owt_longest}')
-
