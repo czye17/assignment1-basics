@@ -55,7 +55,7 @@ def run_parallel(input_path, special_pat, chunk_boundaries):
 
 def aggregate_results(vocab, results):
     if PROFILE: 
-        print(f'----- Aggregating Data Structures -----')
+        print(f'----- aggregating data structures -----')
         start_time = time.perf_counter()
 
     pretoken_counts = defaultdict(int)
@@ -65,7 +65,7 @@ def aggregate_results(vocab, results):
 
     pair_counts, count_heap, pretoken_to_tokens, pair_to_pretoken = get_data_structures_from_pretoken_counts(pretoken_counts, vocab)
 
-    if PROFILE: print(f'Data Structures initialized in {time.perf_counter() - start_time:.4f}s')
+    if PROFILE: print(f'data structures initialized in {time.perf_counter() - start_time:.4f}s')
 
     return pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken
 
@@ -93,19 +93,20 @@ def get_data_structures_from_pretoken_counts(pretoken_counts, vocab):
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
         num_processes = min(32, os.cpu_count())
+        if PROFILE: print(f'splitting input into <= {num_processes} chunks')
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
 
 
 def init_bpe(input_path, special_pat):
-    if PROFILE: print(f'---- Reading Chunk ----')
+    if PROFILE: print(f'---- reading chunk ----')
     start_time = time.perf_counter()
     
     with open(input_path, "rb") as f:
         text_bytes = f.read()
 
-    if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
-    if PROFILE: print(f'---- Segmenting and Pretokenizing ----')
+    if PROFILE: print(f'chunk read in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'---- segmenting and pretokenizing ----')
     start_time = time.perf_counter()
     
     pretoken_counts = defaultdict(int)
@@ -114,41 +115,41 @@ def init_bpe(input_path, special_pat):
     for seg in segments:
         get_pretoken_counts(seg, pretoken_counts)
 
-    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
     return pretoken_counts
 
 
 def init_bpe_no_special(input_path):
-    if PROFILE: print(f'---- Reading Chunk ----')
+    if PROFILE: print(f'---- reading chunk ----')
     start_time = time.perf_counter()
     
     with open(input_path, "r") as f:
         text = f.read()
 
-    if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
-    if PROFILE: print(f'---- Segmenting and Pretokenizing ----')
+    if PROFILE: print(f'chunk read in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'---- segmenting and pretokenizing ----')
     start_time = time.perf_counter()
     
     pretoken_counts = defaultdict(int)
     get_pretoken_counts(text, pretoken_counts)
 
-    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
     return pretoken_counts
 
 
 def process_chunk(input_path, special_pat, bounds) -> dict:
     start, end = bounds
-    if PROFILE: print(f'---- Reading Chunk ----')
+    if PROFILE: print(f'---- reading chunk ----')
     if PROFILE: start_time = time.perf_counter()
     
     with open(input_path, "rb") as f:
         f.seek(start)
         chunk_bytes = f.read(end - start)
 
-    if PROFILE: print(f'Chunk read in {time.perf_counter() - start_time:.4f} sec')
-    if PROFILE: print(f'---- Segmenting and Pretokenizing ----')
+    if PROFILE: print(f'chunk read in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'---- segmenting and pretokenizing ----')
     segments = get_segments(chunk_bytes, special_pat)
     
     if PROFILE: start_time = time.perf_counter()
@@ -156,7 +157,7 @@ def process_chunk(input_path, special_pat, bounds) -> dict:
 
     for seg in segments:
        get_pretoken_counts(seg, pretoken_counts)
-    if PROFILE: print(f'Chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
+    if PROFILE: print(f'chunk pretokenized in {time.perf_counter() - start_time:.4f} sec')
 
     return pretoken_counts
 
@@ -244,7 +245,7 @@ def get_pretoken_counts(seg, pretoken_counts):
 def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, pretoken_to_tokens, pair_to_pretoken, vocab_size):
     merges = []
 
-    if PROFILE: print(f'---- Training Tokenizer ----')
+    if PROFILE: print(f'---- training tokenizer ----')
     start_time = time.perf_counter()
 
     while len(vocab) < vocab_size:
@@ -275,7 +276,7 @@ def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, 
 
         if PROFILE and len(vocab) % 1000 == 0: print(f'vocab: {len(vocab)} time: {time.perf_counter() - start_time:.4f} s')
 
-    if PROFILE: print(f'Tokenizer trained in {time.perf_counter() - start_time:.4f} s')
+    if PROFILE: print(f'tokenizer trained in {time.perf_counter() - start_time:.4f} s')
 
     return vocab, merges
 
@@ -357,7 +358,6 @@ def train_sample():
 
 
 if __name__ == '__main__':
-    print(f'---- TRAINING TOKENIZER ----')
     # tracemalloc.start()
     start_time = time.perf_counter()
 
@@ -369,5 +369,5 @@ if __name__ == '__main__':
     # current_mem, peak_mem = tracemalloc.get_traced_memory()
     # tracemalloc.stop()
 
-    print(f"Time: {elapsed_time:.4f} seconds")
+    print(f"tokenizer training ime: {elapsed_time:.4f} seconds")
     # print(f"Peak Memory: {peak_mem / 1024 / 1024:.2f} MB")
