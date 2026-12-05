@@ -174,7 +174,7 @@ if __name__ == '__main__':
     # run_tokenizer_on_samples(owt_vocab, owt_merges, owt_sample)
     # run_tokenizer_on_samples(owt_vocab, owt_merges, tiny_stories_sample)
 
-    print(f'---- tokenizing training datasets')
+    print(f'---- tokenizing training datasets ----')
     # tokenize_training_set(tiny_stories_vocab, tiny_stories_merges, tiny_stories_train, tiny_stories_dump)
     tokenize_training_set(owt_vocab, owt_merges, owt_train, owt_dump)
 
