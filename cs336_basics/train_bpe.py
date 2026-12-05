@@ -92,7 +92,7 @@ def get_data_structures_from_pretoken_counts(pretoken_counts, vocab):
 
 def get_boundaries(input_path, special_pat):
     with open(input_path, "rb") as f:
-        num_processes = min(32, os.cpu_count())
+        num_processes = min(64, os.cpu_count())
         if PROFILE: print(f'splitting input into <= {num_processes} chunks')
         boundaries = find_chunk_boundaries(f, num_processes, special_pat)
     return boundaries
