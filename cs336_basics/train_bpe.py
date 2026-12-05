@@ -232,16 +232,14 @@ def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, 
     merges = []
 
     if PROFILE: print(f'---- training tokenizer ----')
-    start_time = time.perf_counter()
 
     while len(vocab) < vocab_size:
+        start_time = time.perf_counter()
+
         # get max_pair
         max_cnt, max_pair = count_heap.pop_max()
         if max_cnt[0] == 0:
             break
-
-        # if len(vocab) >= 256 + 30:
-        #     pdb.set_trace()
 
         # merge max_pair
         left, right = max_pair
@@ -253,8 +251,6 @@ def train_bpe_from_pair_counts(vocab, pair_counts, count_heap, pretoken_counts, 
         changed_pairs = set()
         pair_pretokens = list(pair_to_pretoken[max_pair])
         for pretok in pair_pretokens:
-            # if len(vocab) >= 256 + 30:
-            #     pdb.set_trace()
             pair_cnt_changes = update_pretok_tokens(pretoken_to_tokens, pair_to_pretoken, pretok, left, right, new_vocab)
             update_pair_counts(pair_counts, changed_pairs, pretoken_counts[pretok], pair_cnt_changes)
 
