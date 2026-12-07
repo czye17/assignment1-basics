@@ -1,5 +1,170 @@
+import pdb
+import argparse
 from einops import einsum, rearrange
 
+import numpy as np
+import torch
 
-def get_data(x, batch_size, ctxt_len, device):
-    inputs = torch.zeros(())
+from cs336_basics.attention import TransformerLM
+from cs336_basics.optim import AdamW, cross_entropy
+
+
+def get_batches(x, batch_size, ctxt_len, device):
+    batch_starts = torch.randint(len(x) - ctxt_len, (batch_size, 1))
+    batch_indices = batch_starts + torch.arange(0, ctxt_len)
+    target_indices = batch_indices + 1
+    inputs = torch.tensor(x[batch_indices], device=device)
+    targets = torch.tensor(x[target_indices], device=device)
+
+    return (inputs, targets)
+
+
+def get_batches_file(path, batch_size, ctxt_len, device):
+    x = np.memmap(path)
+    return get_batches(x, batch_size, ctxt_len, device)
+
+
+def save_checkpoint(model, optimizer, iter, out):
+    checkpoint = {
+        'model': model.state_dict(),
+        'optim': optimizer.state_dict(),
+        'iter': iter
+    }
+    torch.save(checkpoint, out)
+
+
+def load_checkpoint(src, model, optimizer):
+    checkpoint = torch.load(src)
+    model.load_state_dict(checkpoint['model'])
+    optimizer.load_state_dict(checkpoint['optim'])
+    return checkpoint['iter']
+
+
+def get_model_optim(vocab_size, 
+                    ctxt_len, 
+                    d_model, 
+                    num_layers, 
+                    num_heads, 
+                    d_ff, 
+                    rope_theta, 
+                    lr,
+                    weight_decay,
+                    betas,
+                    eps,
+                    device=None, dtype=None, checkpoint=None):
+    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype)
+    optim = AdamW(model.parameters(), lr=lr, weight_decay=weight_decay, betas=betas, eps=eps)
+    
+    param_count = sum(p.numel() for p in model.parameters())
+    print(f'model initiated with {param_count/1e6:,.2f} M parameters')
+
+    iter = 0
+    if checkpoint is not None:
+        iter = load_checkpoint(checkpoint, model, optim)
+
+    return model, optim, iter    
+
+
+def main():
+    parser = argparse.ArgumentParser(description='arguments for training model')
+
+    # model parameters
+    parser.add_argument('--vocab_size', type=int, default=10000, help='vocab size')
+    parser.add_argument('--ctxt_len', type=int, default=256, help='context length')
+    parser.add_argument('--d_model', type=int, default=512, help='model dim')
+    parser.add_argument('--depth', type=int, default=4, help='model depth')
+    parser.add_argument('--heads', type=int, default=16, help='num heads')
+    parser.add_argument('--d_ff', type=int, default=1344, help='ffn dim')
+    parser.add_argument('--rope_theta', type=int, default=10000, help='rope theta')
+    
+    # optimizer parameters
+    parser.add_argument('--lr', type=float, default=1e-3, help='learning rate')
+    parser.add_argument('--weight_decay', type=float, default=0.01, help='weight decay')
+    parser.add_argument('--beta1', type=float, default=0.9, help='m beta')
+    parser.add_argument('--beta2', type=float, default=0.999, help='v beta')
+    parser.add_argument('--eps', type=float, default=1e-8, help='eps')
+
+    # data
+    parser.add_argument('--train', type=str, default='/czye/cs336/ass1/tiny_stories_tokens.bin', help='train dataset path')
+    parser.add_argument('--valid', type=str, default='/czye/cs336/ass1/tiny_stories_valid_tokens.bin', help='valid dataset path')
+    parser.add_argument('--batch', type=int, default=32, help='batch size')
+
+    # checkpointing
+    parser.add_argument('--load_check', type=str, help='path to load checkpoint')
+    parser.add_argument('--save_check', type=str, help='path to save checkpoint', required=True)
+    parser.add_argument('--max_iter', type=int, default=10000, help='max training iterations')
+    parser.add_argument('--log_ter', type=int, default=100, help='logging iteration')
+
+    args = parser.parse_args()
+    train_model(args)
+
+
+def cuda_if_available():
+    if torch.cuda.is_available():
+        return 'cuda'
+    elif torch.backends.mps.is_available():
+        return 'mps'
+    else:
+        return 'cpu'
+
+
+def train_model(args):
+    pdb.set_trace()
+    device = cuda_if_available()
+
+    vocab_size = args.vocab_size
+    ctxt_len = args.ctxt_len
+    d_model = args.d_model
+    num_layers = args.depth
+    num_heads = args.heads
+    d_ff = args.d_ff
+    rope_theta = args.rope_theta
+    lr = args.lr
+    weight_decay = args.weight_decay
+    betas = (args.beta1, args.beta2)
+    eps = args.eps
+    checkpoint = args.load_check
+
+    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, lr, weight_decay, betas, eps, device, checkpoint=checkpoint)
+
+    batch_size = args.batch
+    train_path = args.train
+    valid_path = args.valid
+
+    train_losses = []
+    val_losses = []
+
+    while iter < args.max_iter:
+        # train
+        model.train()
+        inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+        logits = model(inputs)
+
+        optim.zero_grad()
+        train_loss = cross_entropy(logits, targets)
+        train_losses.append(train_loss.item())
+        train_loss.backward()
+        optim.step()
+
+        if iter % args.log_iter == 0:
+             # val
+            model.eval()
+            with torch.no_grad():
+                val_inputs, val_targets = get_batches_file(valid_path, batch_size // 10, ctxt_len, device)
+                val_logits = model(val_inputs)
+                val_loss = cross_entropy(val_logits, val_targets)
+                val_losses.append(val_loss.item())
+
+            print(f'iter: {iter}')
+            print(f'train_loss: {train_loss.item():.4f}')
+            print(f'val_loss: {val_loss.item():.4f}')
+
+        iter += 1
+
+    save_checkpoint(model, optim, iter, args.save_check)
+
+
+if __name__ == '__main__':
+    main()
+
+    # uv run python cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_ier 100 --log_iter 1

@@ -17,6 +17,7 @@ from cs336_basics.norm import RMSNorm
 from cs336_basics.rope import RoPE
 from cs336_basics.attention import softmax, scaled_dot_attention, MultiHeadAttention, MultiHeadAttentionRoPE, TransformerBlock, TransformerLM
 from cs336_basics.optim import cross_entropy, AdamW, lr_schedule, gradient_clipping
+from cs336_basics.train import get_batches, save_checkpoint, load_checkpoint
 
 def run_linear(
     d_in: int,
@@ -487,7 +488,7 @@ def run_get_batch(
         is the sampled input sequences, and the second tuple item is the corresponding
         language modeling labels.
     """
-    raise NotImplementedError
+    return get_batches(dataset, batch_size, context_length, device)
 
 
 def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, " ..."]:
@@ -587,7 +588,7 @@ def run_save_checkpoint(
             we've completed.
         out (str | os.PathLike | BinaryIO | IO[bytes]): Path or file-like object to serialize the model, optimizer, and iteration to.
     """
-    raise NotImplementedError
+    save_checkpoint(model, optimizer, iteration, out)
 
 
 def run_load_checkpoint(
@@ -608,7 +609,7 @@ def run_load_checkpoint(
     Returns:
         int: the previously-serialized number of iterations.
     """
-    raise NotImplementedError
+    return load_checkpoint(src, model, optimizer)
 
 
 def get_tokenizer(
