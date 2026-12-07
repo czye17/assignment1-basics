@@ -13,8 +13,8 @@ def get_batches(x, batch_size, ctxt_len, device):
     batch_starts = torch.randint(len(x) - ctxt_len, (batch_size, 1))
     batch_indices = batch_starts + torch.arange(0, ctxt_len)
     target_indices = batch_indices + 1
-    inputs = torch.tensor(x[batch_indices], device=device)
-    targets = torch.tensor(x[target_indices], device=device)
+    inputs = torch.tensor(x[batch_indices], device=device, dtype=torch.int32)
+    targets = torch.tensor(x[target_indices], device=device, dtype=torch.int32)
 
     return (inputs, targets)
 
