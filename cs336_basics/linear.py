@@ -19,6 +19,7 @@ class Embedding(nn.Module):
         self.weights = nn.Parameter(nn.init.trunc_normal_(torch.zeros((num_embeddings, embedding_dim), device=device, dtype=dtype), mean=0.0, std=1, a=-3, b=3))
     
     def forward(self, token_ids: torch.Tensor):
+        pdb.set_trace()
         return self.weights[token_ids]
 
 def silu(x):
