@@ -86,8 +86,8 @@ def main():
     parser.add_argument('--eps', type=float, default=1e-8, help='eps')
 
     # data
-    parser.add_argument('--train', type=str, default='/czye/cs336/ass1/tiny_stories_tokens.bin', help='train dataset path')
-    parser.add_argument('--valid', type=str, default='/czye/cs336/ass1/tiny_stories_valid_tokens.bin', help='valid dataset path')
+    parser.add_argument('--train', type=str, default='/czye/cs336/ass1/tiny_stories_train.bin', help='train dataset path')
+    parser.add_argument('--valid', type=str, default='/czye/cs336/ass1/tiny_stories_valid.bin', help='valid dataset path')
     parser.add_argument('--batch', type=int, default=32, help='batch size')
 
     # checkpointing
@@ -169,4 +169,4 @@ if __name__ == '__main__':
     main()
 
     # usage
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_ier 100 --log_iter 1
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_iter 100 --log_iter 1
