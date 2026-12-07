@@ -20,7 +20,8 @@ def get_batches(x, batch_size, ctxt_len, device):
 
 
 def get_batches_file(path, batch_size, ctxt_len, device):
-    x = np.memmap(path)
+    x = np.memmap(path, mode='r')
+    pdb.set_trace()
     return get_batches(x, batch_size, ctxt_len, device)
 
 
@@ -93,7 +94,7 @@ def main():
     parser.add_argument('--load_check', type=str, help='path to load checkpoint')
     parser.add_argument('--save_check', type=str, help='path to save checkpoint', required=True)
     parser.add_argument('--max_iter', type=int, default=10000, help='max training iterations')
-    parser.add_argument('--log_ter', type=int, default=100, help='logging iteration')
+    parser.add_argument('--log_iter', type=int, default=100, help='logging iteration')
 
     args = parser.parse_args()
     train_model(args)
@@ -150,7 +151,7 @@ def train_model(args):
              # val
             model.eval()
             with torch.no_grad():
-                val_inputs, val_targets = get_batches_file(valid_path, batch_size // 10, ctxt_len, device)
+                val_inputs, val_targets = get_batches_file(valid_path, batch_size, ctxt_len, device)
                 val_logits = model(val_inputs)
                 val_loss = cross_entropy(val_logits, val_targets)
                 val_losses.append(val_loss.item())
@@ -167,4 +168,5 @@ def train_model(args):
 if __name__ == '__main__':
     main()
 
-    # uv run python cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_ier 100 --log_iter 1
+    # usage
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_ier 100 --log_iter 1
