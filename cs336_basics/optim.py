@@ -13,7 +13,7 @@ def cross_entropy(logits, target):
     # log (exp x / sum exp y) = x - log (sum exp y)
     pdb.set_trace()
     logits = logits - torch.max(logits, dim=-1).values.unsqueeze(-1)
-    loss = torch.log(torch.sum(torch.exp(logits), dim=-1)) - torch.gather(logits, -1, target.unsqueeze(-1)) # reverse order since -ve log
+    loss = torch.log(torch.sum(torch.exp(logits), dim=-1)).unsqueeze(-1) - torch.gather(logits, -1, target.unsqueeze(-1)) # reverse order since -ve log
     return torch.mean(loss)
 
 def perplexity(logits, target):
