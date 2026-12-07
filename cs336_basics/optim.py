@@ -7,6 +7,10 @@ from collections.abc import Callable
 from typing import Optional
 from einops import einsum, rearrange
 
+# TODO: add learning rate schedule and gradient clipping
+# TODO: add periodic checkpointing
+# TODO: write logged losses for reporting
+
 def cross_entropy(logits, target):
     # logit  (... seq vocab)
     # target (... seq)
