@@ -168,7 +168,7 @@ if __name__ == '__main__':
     owt_dump = '/czye/cs336/ass1/owt_tokens.bin'
 
     tiny_stories_valid = '/czye/data/TinyStoriesV2-GPT4-valid.txt'
-    tiny_stories_valid_dump = '/czye/cs336/ass1/tiny_stories_valid_tokens.bin'
+    tiny_stories_valid_dump = '/czye/cs336/ass1/tiny_stories_valid.bin'
 
     # print(f'---- comparing compression ratios ----')
     # run_tokenizer_on_samples(tiny_stories_vocab, tiny_stories_merges, tiny_stories_sample)
