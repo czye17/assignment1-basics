@@ -9,6 +9,11 @@ from cs336_basics.attention import TransformerLM
 from cs336_basics.optim import AdamW, cross_entropy
 
 
+# TODO: add learning rate schedule and gradient clipping
+# TODO: add periodic checkpointing
+# TODO: write logged losses for reporting
+
+
 def get_batches(x, batch_size, ctxt_len, device):
     batch_starts = torch.randint(len(x) - ctxt_len, (batch_size, 1))
     batch_indices = batch_starts + torch.arange(0, ctxt_len)
@@ -167,4 +172,4 @@ if __name__ == '__main__':
     main()
 
     # usage
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_iter 100 --log_iter 1
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_iter 2000 --log_iter 100
