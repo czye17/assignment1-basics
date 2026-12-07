@@ -110,7 +110,6 @@ def cuda_if_available():
 
 
 def train_model(args):
-    pdb.set_trace()
     device = cuda_if_available()
 
     vocab_size = args.vocab_size
