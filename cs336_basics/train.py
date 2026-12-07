@@ -21,7 +21,6 @@ def get_batches(x, batch_size, ctxt_len, device):
 
 def get_batches_file(path, batch_size, ctxt_len, device):
     x = np.memmap(path, mode='r')
-    pdb.set_trace()
     return get_batches(x, batch_size, ctxt_len, device)
 
 
