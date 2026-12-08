@@ -17,7 +17,7 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 PAT_RE = re.compile(PAT)
-PROFILE = True
+PROFILE = False
 
 
 def train_bpe(input_path: str, vocab_size: int, special_tokens: list[str], parallel=True): 
