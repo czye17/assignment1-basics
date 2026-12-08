@@ -13,6 +13,7 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 DEBUG_ENCODE = 0
 DEBUG_DECODE = False
 
+
 class BPETokenizer():
     def __init__(self, vocab: dict[int, bytes],  merges: list[tuple[bytes, bytes]], special_tokens: list[str]|None = None):
         self.vocab = vocab
@@ -26,11 +27,14 @@ class BPETokenizer():
             special_tokens = sorted(special_tokens, key=len, reverse=True)
             self.special_tokens = special_tokens
             self.special_pat = re.compile(b'|'.join([re.escape(s.encode('utf-8')) for s in special_tokens]))
+            self.str_special_pat = re.compile('|'.join([re.escape(s) for s in special_tokens]))
+            
             for spec in special_tokens:
                 spec_bytes = spec.encode('utf-8')
                 if spec_bytes not in self.rev_vocab:
-                    self.vocab[len(vocab)] = spec_bytes
+                    # rev_vocab comes first, since len(vocab) will increase
                     self.rev_vocab[spec_bytes] = len(vocab)
+                    self.vocab[len(vocab)] = spec_bytes
 
         self.pretoken_cache = {}
 
@@ -63,7 +67,7 @@ class BPETokenizer():
         if DEBUG_ENCODE >= 1: pdb.set_trace()
         return tokens
 
-
+    
     def merge_pretoken(self, pretoken: str) -> list[int]:
         if pretoken in self.pretoken_cache:
             return self.pretoken_cache[pretoken]
@@ -85,7 +89,7 @@ class BPETokenizer():
             if m_idx < 0:
                 break
             elif m_idx == len(tokens) - 2:
-                tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]] + tokens[m_idx+2:]
+                tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]]
             else:
                 tokens = tokens[:m_idx] + [tokens[m_idx] + tokens[m_idx+1]] + tokens[m_idx+2:]
 
@@ -96,9 +100,22 @@ class BPETokenizer():
 
 
     def encode_iterable(self, iterable: Iterable[str]) -> Iterator[int]:
-        for s in iterable:
-            for t in self.encode(s):
+        buffer = ''
+        if self.special_tokens is None:
+            for s in iterable:
+                buffer += s
+            for t in self.encode(buffer):
                 yield t
+        else:
+            for s in iterable:
+                buffer += s
+                last_end = 0
+                for m in self.str_special_pat.finditer(buffer):
+                    s, e = m.span()
+                    yield self.encode(buffer[last_end:s])
+                    yield self.encode(buffer[s:e])
+                    last_end = e
+                buffer = buffer[last_end:]
 
 
     def encode_small_file(self, input_path):
