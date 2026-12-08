@@ -28,11 +28,11 @@ def decode(model, prompt, max_tokens, ctxt_length, eot_id=256, temperature=1.0, 
 def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
     with torch.no_grad():
         model.eval()
-        # pdb.set_trace()
         # prompt has shape (seq), so logits has shape (dim)
         logits = model(prompt)[-1] 
 
         if temperature==0.0:
+            pdb.set_trace()
             return torch.argmax(logits).item()
         
         probs = softmax(logits, -1, temp=temperature) 
@@ -43,6 +43,7 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         cum_sum = torch.cumsum(sort_probs, dim=-1)
         mask = (cum_sum - sort_probs) < nucleus
         mask_probs = sort_probs[mask] / torch.sum(sort_probs[mask] , dim=-1).unsqueeze(-1)
+        pdb.set_trace()
         return sort_idxs[torch.multinomial(mask_probs, 1)]
 
 
@@ -56,18 +57,21 @@ if __name__ == '__main__':
     tokenizer = BPETokenizer.from_files('/czye/cs336/ass1/tiny_stories_vocab.pkl', '/czye/cs336/ass1/tiny_stories_merges.pkl', ['<|endoftext|>'])
     prompt = tokenizer.encode('Once upon a time')
 
-    response1 = decode(model, prompt, 100, context_length)
-    response1_txt = tokenizer.decode(response1)
-    print(f'Trial 1 Temp 1.0 Nucleus 1.0:\n{response1_txt}')
+    print(f'---- Temp 1.0 and Nucleus 1.0 ----')
+    for i in range(5):
+        response1 = decode(model, prompt, 100, context_length)
+        response1_txt = tokenizer.decode(response1)
+        print(f'Trial {i} Temp 1.0 Nucleus 1.0:\n{response1_txt}\n\n')
 
-    response2 = decode(model, prompt, 100, context_length)
-    response2_txt = tokenizer.decode(response2)
-    print(f'Trial 2 Temp 1.0 Nucleus 1.0:\n{response2_txt}')
+    print(f'---- Temp 0.0 ----')
+    for i in range(2):
+        response3 = decode(model, prompt, 100, context_length, temperature=0.0)
+        response3_txt = tokenizer.decode(response3)
+        print(f'Trial {i} Temp 0.0:\n{response3_txt}\n\n')
 
-    response3 = decode(model, prompt, 100, context_length, temperature=0.0)
-    response3_txt = tokenizer.decode(response3)
-    print(f'Temp 0.0:\n{response3_txt}')
+    print(f'---- Temp 0.0 ----')
+    for i in range(5):
+        response4 = decode(model, prompt,  100, context_length, nucleus=0.01)
+        response4_txt = tokenizer.decode(response4)
+        print(f'Trial {i} Temp 0.0:\n{response4_txt}\n\n')
 
-    response4 = decode(model, prompt,  100, context_length, nucleus=0.01)
-    response4_txt = tokenizer.decode(response4)
-    print(f'Temp 1.0 Nucleus 0.01:\n{response4_txt}')
