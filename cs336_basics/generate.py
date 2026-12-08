@@ -32,7 +32,7 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         logits = model(prompt)[-1] 
 
         if temperature==0.0:
-            pdb.set_trace()
+            # pdb.set_trace()
             return torch.argmax(logits).item()
         
         probs = softmax(logits, -1, temp=temperature) 
