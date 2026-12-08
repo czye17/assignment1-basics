@@ -52,16 +52,16 @@ if __name__ == '__main__':
 
     response1 = decode(model, prompt, max_tokens=100)
     response1_txt = tokenizer.decode(response1)
-    print(f'Trial 1 Temp 1.0 Nucleus 1.0: {response1_txt}')
+    print(f'Trial 1 Temp 1.0 Nucleus 1.0:\n{response1_txt}')
 
-    response1 = decode(model, prompt, max_tokens=100)
-    response1_txt = tokenizer.decode(response1)
-    print(f'Trial 2 Temp 1.0 Nucleus 1.0: {response1_txt}')
-
-    response2 = decode(model, prompt, max_tokens=100, temperature=0.0)
+    response2 = decode(model, prompt, max_tokens=100)
     response2_txt = tokenizer.decode(response2)
-    print(f'Temp 0.0: {response2_txt}')
+    print(f'Trial 2 Temp 1.0 Nucleus 1.0:\n{response2_txt}')
 
-    response3 = decode(model, prompt, max_tokens=100, nucleus=0.01)
+    response3 = decode(model, prompt, max_tokens=100, temperature=0.0)
     response3_txt = tokenizer.decode(response3)
-    print(f'Temp 1.0 Nucleus 0.01: {response3_txt}')
+    print(f'Temp 0.0:\n{response3_txt}')
+
+    response4 = decode(model, prompt, max_tokens=100, nucleus=0.01)
+    response4_txt = tokenizer.decode(response4)
+    print(f'Temp 1.0 Nucleus 0.01:\n{response4_txt}')
