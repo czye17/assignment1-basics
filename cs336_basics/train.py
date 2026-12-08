@@ -1,4 +1,7 @@
 import pdb
+import os
+import json
+import datetime
 import argparse
 from einops import einsum, rearrange
 
@@ -6,12 +9,7 @@ import numpy as np
 import torch
 
 from cs336_basics.attention import TransformerLM
-from cs336_basics.optim import AdamW, cross_entropy
-
-
-# TODO: add learning rate schedule and gradient clipping
-# TODO: add periodic checkpointing
-# TODO: write logged losses for reporting
+from cs336_basics.optim import AdamW, cross_entropy, lr_schedule, gradient_clipping
 
 
 def get_batches(x, batch_size, ctxt_len, device):
@@ -83,11 +81,14 @@ def main():
     parser.add_argument('--rope_theta', type=int, default=10000, help='rope theta')
     
     # optimizer parameters
-    parser.add_argument('--lr', type=float, default=1e-3, help='learning rate')
+    parser.add_argument('--lr', type=float, default=1e-3, help='(max) learning rate')
     parser.add_argument('--weight_decay', type=float, default=0.01, help='weight decay')
     parser.add_argument('--beta1', type=float, default=0.9, help='m beta')
     parser.add_argument('--beta2', type=float, default=0.999, help='v beta')
     parser.add_argument('--eps', type=float, default=1e-8, help='eps')
+    parser.add_argument('--grad_bound', type=float, default=1.0, help='gradient clip')
+    parser.add_argument('--lr_min', type=float, default=1e-4, help='min learning rate')
+    parser.add_argument('--lr_t_warm', type=int, help='lr warmup iterations')
 
     # data
     parser.add_argument('--train', type=str, default='/czye/cs336/ass1/tiny_stories_train.bin', help='train dataset path')
@@ -123,7 +124,8 @@ def train_model(args):
     num_heads = args.heads
     d_ff = args.d_ff
     rope_theta = args.rope_theta
-    lr = args.lr
+    lr_max = args.lr
+    lr_min = args.lr / 10 if args.lr_min is None else args.lr_min
     weight_decay = args.weight_decay
     betas = (args.beta1, args.beta2)
     eps = args.eps
@@ -138,20 +140,33 @@ def train_model(args):
     train_losses = []
     val_losses = []
 
+    model_timestamp = get_timestamp()
+    inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+
     while iter < args.max_iter:
         # train
         model.train()
-        inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+
+        # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
         logits = model(inputs)
 
         optim.zero_grad()
         train_loss = cross_entropy(logits, targets)
         train_losses.append(train_loss.item())
         train_loss.backward()
+
+        # learning rate schedule and gradient clipping
+        gradient_clipping(model.parameters(), args.grad_bound)
+        warmup = args.max_iter // 20 if args.lr_t_warm is None else args.lr_t_warm
+        curr_lr = lr_schedule(iter, lr_max, lr_min, warmup, args.max_iter)
+        for grp in optim.param_groups:
+            grp['lr'] = curr_lr
         optim.step()
+        print(f'iter: {iter} curr_lr {curr_lr}, optim_lr {optim.param_groups[0]['lr']}')
+        iter += 1
 
         if iter % args.log_iter == 0:
-             # val
+            # val
             model.eval()
             with torch.no_grad():
                 val_inputs, val_targets = get_batches_file(valid_path, batch_size, ctxt_len, device)
@@ -163,13 +178,25 @@ def train_model(args):
             print(f'train_loss: {train_loss.item():.4f}')
             print(f'val_loss: {val_loss.item():.4f}')
 
-        iter += 1
+            check_path = os.path.join(args.save_check, f'{model_timestamp}_iter{iter}.bin')
+            save_checkpoint(model, optim, iter, check_path)
 
-    save_checkpoint(model, optim, iter, args.save_check)
+            loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_{iter}.json')
+            json.dump({'train': train_losses, 'val': val_losses}, loss_path)
+
+    check_path = os.path.join(args.save_check, f'{model_timestamp}_final.bin')
+    save_checkpoint(model, optim, iter, check_path)
+
+    loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_final.json')
+    json.dump({'train': train_losses, 'val': val_losses}, loss_path)
+
+
+def get_timestamp():
+    return datetime.datetime.now().strftime('%Y%m%dT%H%M')
 
 
 if __name__ == '__main__':
     main()
 
     # usage
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/test_check.bin --max_iter 2000 --log_iter 100
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/small_test/ --max_iter 2000 --log_iter 100

@@ -17,6 +17,7 @@ def cross_entropy(logits, target):
     loss = torch.log(torch.sum(torch.exp(logits), dim=-1)).unsqueeze(-1) - torch.gather(logits, -1, target.unsqueeze(-1)) # reverse order since -ve log
     return torch.mean(loss)
 
+
 def perplexity(logits, target):
     logits = logits - torch.max(logits, dim=-1).values.unsqueeze(-1)
     loss = torch.log(torch.sum(torch.exp(logits), dim=-1)) - torch.gather(logits, -1, target.unsqueeze(-1)) 
@@ -87,6 +88,7 @@ class SGD(torch.optim.Optimizer):
                 state["t"] = t + 1 # Increment iteration number.
         return loss
 
+
 def lr_schedule(t, lr_max, lr_min, warmup, t_c):
     if t < warmup:
         return (t / warmup) * lr_max
@@ -94,6 +96,7 @@ def lr_schedule(t, lr_max, lr_min, warmup, t_c):
         return lr_min
     else:
         return lr_min + (lr_max - lr_min) * (1 + math.cos(((t - warmup)/(t_c - warmup))*math.pi)) / 2
+
 
 def gradient_clipping(params, bound):
     ell_2_norm = 0
