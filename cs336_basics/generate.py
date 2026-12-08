@@ -41,8 +41,8 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
 
 
 if __name__ == '__main__':
-    checkpoint='/czye/cs336/ass1/checkpoints/model_cpu_test_resume/20261208T0538_iter4000.bin'
-    model = TransformerLM(10000, 256, 512, 4, 16, 1344, 10000)
+    checkpoint='/czye/cs336/ass1/checkpoints/model_cpu_test_resume/20261208T0538_final.bin'
+    model = TransformerLM(10000, 128, 32, 2, 4, 32, 10000)
     optim = AdamW(model.parameters(), lr=1e-3, weight_decay=0.01, betas=(0.9, 0.999), eps=1e-8)
     load_checkpoint(checkpoint, model, optim)
 
