@@ -54,23 +54,24 @@ if __name__ == '__main__':
     load_checkpoint(checkpoint, model, optim)
 
     tokenizer = BPETokenizer.from_files('/czye/cs336/ass1/tiny_stories_vocab.pkl', '/czye/cs336/ass1/tiny_stories_merges.pkl', ['<|endoftext|>'])
-    prompt = tokenizer.encode('Once upon a time')
+    prompt_txt = 'Once upon a time'
+    prompt = tokenizer.encode(prompt_txt)
 
     print(f'---- Temp 1.0 and Nucleus 1.0 ----')
     for i in range(5):
         response1 = decode(model, prompt, 100, context_length)
         response1_txt = tokenizer.decode(response1)
-        print(f'Trial {i} Temp 1.0 Nucleus 1.0:\n{prompt}{response1_txt}\n\n')
+        print(f'Trial {i} Temp 1.0 Nucleus 1.0:\n{prompt_txt}{response1_txt}\n\n')
 
     print(f'---- Temp 0.0 ----')
     for i in range(2):
         response3 = decode(model, prompt, 100, context_length, temperature=0.0)
         response3_txt = tokenizer.decode(response3)
-        print(f'Trial {i} Temp 0.0:\n{prompt}{response3_txt}\n\n')
+        print(f'Trial {i} Temp 0.0:\n{prompt_txt}{response3_txt}\n\n')
 
     print(f'---- Nucleus 0.01 ----')
     for i in range(2):
         response4 = decode(model, prompt,  100, context_length, nucleus=0.01)
         response4_txt = tokenizer.decode(response4)
-        print(f'Trial {i} Temp 1.0 Nucleus 0.01:\n{prompt}{response4_txt}\n\n')
+        print(f'Trial {i} Temp 1.0 Nucleus 0.01:\n{prompt_txt}{response4_txt}\n\n')
 
