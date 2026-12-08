@@ -28,11 +28,11 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         logits = model(prompt)[-1] 
 
         if temperature==0.0:
-            return torch.argmax(logits)
+            return torch.argmax(logits).item()
         
         probs = softmax(logits, -1, temp=temperature) 
         if nucleus >= 1.0:
-            return torch.multinomial(probs, 1)
+            return torch.multinomial(probs, 1).item()
 
         sort_probs, sort_idxs = torch.sort(probs, descending=True)
         cum_sum = torch.cumsum(sort_probs, dim=-1)
