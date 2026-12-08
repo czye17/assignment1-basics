@@ -7,8 +7,9 @@ from cs336_basics.run_bpe import BPETokenizer
 from cs336_basics.train import load_checkpoint
 
 
-def decode(model, prompt, max_tokens, ctxt_length, eot_id=256, temperature=1.0, nucleus=1.0):
+def decode(model, in_prompt, max_tokens, ctxt_length, eot_id=256, temperature=1.0, nucleus=1.0):
     response = []
+    prompt = in_prompt.copy()
     if len(prompt) > ctxt_length:
         prompt = prompt[-ctxt_length:]
 
