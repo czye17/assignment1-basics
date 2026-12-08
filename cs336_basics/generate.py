@@ -71,5 +71,5 @@ if __name__ == '__main__':
     for i in range(2):
         response4 = decode(model, prompt,  100, context_length, nucleus=0.01)
         response4_txt = tokenizer.decode(response4)
-        print(f'Trial {i} Temp 0.0:\n{response4_txt}\n\n')
+        print(f'Trial {i} Temp 1.0 Nucleus 0.01:\n{response4_txt}\n\n')
 
