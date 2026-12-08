@@ -204,4 +204,8 @@ if __name__ == '__main__':
     main()
 
     # usage
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/overfit_test/ --max_iter 2000 --log_iter 100
+    # 
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/model_cpu_test/ --max_iter 2000 --log_iter 100
+    # 
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --load_check /czye/cs336/ass1/checkpoints/model_cpu_test/20261208T0532_final.bin --save_check /czye/cs336/ass1/checkpoints/model_cpu_test_resume/ --max_iter 4000 --log_iter 100
+    # 
