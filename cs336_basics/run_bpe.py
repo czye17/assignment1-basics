@@ -112,10 +112,14 @@ class BPETokenizer():
                 last_end = 0
                 for m in self.str_special_pat.finditer(buffer):
                     s, e = m.span()
-                    yield self.encode(buffer[last_end:s])
-                    yield self.encode(buffer[s:e])
+                    for t in self.encode(buffer[last_end:s]):
+                        yield t
+                    for t in self.encode(buffer[s:e]):
+                        yield t
                     last_end = e
                 buffer = buffer[last_end:]
+            for t in self.encode(buffer):
+                yield t
 
 
     def encode_small_file(self, input_path):
