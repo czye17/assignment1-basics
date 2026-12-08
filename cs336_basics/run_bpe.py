@@ -11,7 +11,7 @@ from cs336_basics.train_bpe import PAT, get_segments
 from cs336_basics.pretokenization_example import find_chunk_boundaries
 
 DEBUG_ENCODE = 0
-DEBUG_DECODE = False
+DEBUG_DECODE = True
 
 
 class BPETokenizer():
