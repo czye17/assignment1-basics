@@ -32,7 +32,6 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         logits = model(prompt)[-1] 
 
         if temperature==0.0:
-            # pdb.set_trace()
             return torch.argmax(logits).item()
         
         probs = softmax(logits, -1, temp=temperature) 
@@ -68,8 +67,8 @@ if __name__ == '__main__':
         response3_txt = tokenizer.decode(response3)
         print(f'Trial {i} Temp 0.0:\n{response3_txt}\n\n')
 
-    print(f'---- Temp 0.0 ----')
-    for i in range(5):
+    print(f'---- Nucleus 0.01 ----')
+    for i in range(2):
         response4 = decode(model, prompt,  100, context_length, nucleus=0.01)
         response4_txt = tokenizer.decode(response4)
         print(f'Trial {i} Temp 0.0:\n{response4_txt}\n\n')
