@@ -142,13 +142,13 @@ def train_model(args):
 
     model_timestamp = get_timestamp()
     os.makedirs(args.save_check, exist_ok=True)
-    inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+    # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
 
     while iter < args.max_iter:
         # train
         model.train()
 
-        # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+        inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
         logits = model(inputs)
 
         optim.zero_grad()
