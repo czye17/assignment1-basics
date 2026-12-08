@@ -53,7 +53,7 @@ if __name__ == '__main__':
     load_checkpoint(checkpoint, model, optim)
 
     tokenizer = BPETokenizer.from_files('/czye/cs336/ass1/tiny_stories_vocab.pkl', '/czye/cs336/ass1/tiny_stories_merges.pkl', ['<|endoftext|>'])
-    prompt = tokenizer.encode('Once upon a time')
+    prompt = tokenizer.encode('Four score and seven years ago')
 
     print(f'---- Temp 1.0 and Nucleus 1.0 ----')
     for i in range(5):
