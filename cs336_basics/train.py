@@ -141,6 +141,7 @@ def train_model(args):
     val_losses = []
 
     model_timestamp = get_timestamp()
+    os.makedirs(args.save_check, exist_ok=True)
     inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
 
     while iter < args.max_iter:
