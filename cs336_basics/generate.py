@@ -43,8 +43,7 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         cum_sum = torch.cumsum(sort_probs, dim=-1)
         mask = (cum_sum - sort_probs) < nucleus
         mask_probs = sort_probs[mask] / torch.sum(sort_probs[mask] , dim=-1).unsqueeze(-1)
-        pdb.set_trace()
-        return sort_idxs[torch.multinomial(mask_probs, 1)]
+        return sort_idxs[torch.multinomial(mask_probs, 1)].item()
 
 
 if __name__ == '__main__':
