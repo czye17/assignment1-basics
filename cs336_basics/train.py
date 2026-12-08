@@ -182,13 +182,13 @@ def train_model(args):
             save_checkpoint(model, optim, iter, check_path)
 
             loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_{iter}.json')
+            pdb.set_trace()
             json.dump({'train': train_losses, 'val': val_losses}, loss_path)
 
     check_path = os.path.join(args.save_check, f'{model_timestamp}_final.bin')
     save_checkpoint(model, optim, iter, check_path)
 
     loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_final.json')
-    pdb.set_trace()
     json.dump({'train': train_losses, 'val': val_losses}, loss_path)
 
 
