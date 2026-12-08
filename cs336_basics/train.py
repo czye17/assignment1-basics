@@ -131,7 +131,7 @@ def train_model(args):
     eps = args.eps
     checkpoint = args.load_check
 
-    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, lr, weight_decay, betas, eps, device, checkpoint=checkpoint)
+    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
 
     batch_size = args.batch
     train_path = args.train
@@ -199,4 +199,4 @@ if __name__ == '__main__':
     main()
 
     # usage
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/small_test/ --max_iter 2000 --log_iter 100
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/overfit_test/ --max_iter 2000 --log_iter 100
