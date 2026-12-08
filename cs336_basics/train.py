@@ -163,7 +163,6 @@ def train_model(args):
         for grp in optim.param_groups:
             grp['lr'] = curr_lr
         optim.step()
-        print(f'iter: {iter} curr_lr {curr_lr}, optim_lr {optim.param_groups[0]['lr']}')
         iter += 1
 
         if iter % args.log_iter == 0:
@@ -189,6 +188,7 @@ def train_model(args):
     save_checkpoint(model, optim, iter, check_path)
 
     loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_final.json')
+    pdb.set_trace()
     json.dump({'train': train_losses, 'val': val_losses}, loss_path)
 
 
