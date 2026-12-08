@@ -10,9 +10,11 @@ from cs336_basics.rope import RoPE
 from cs336_basics.norm import RMSNorm
 from cs336_basics.linear import Linear, SwiGLU, Embedding
 
-def softmax(tensor: torch.Tensor, dim):
-    maxes = torch.max(tensor, dim=dim).values.unsqueeze(dim)
-    exp = torch.exp(tensor - maxes)
+
+def softmax(tensor: torch.Tensor, dim, temp=1.0):
+    scaled_tensor = tensor / temp
+    maxes = torch.max(scaled_tensor, dim=dim).values.unsqueeze(dim)
+    exp = torch.exp(scaled_tensor - maxes)
     exp_sum = torch.sum(exp, dim=dim).unsqueeze(dim)
     return exp / exp_sum
 
@@ -36,6 +38,7 @@ class MultiHeadAttention(nn.Module):
         self.wk = nn.Parameter(nn.init.trunc_normal_(torch.zeros((embed_dim, d_model), device=device, dtype=dtype), mean=0.0, std=std, a=-3*std, b=3*std))
         self.wv = nn.Parameter(nn.init.trunc_normal_(torch.zeros((embed_dim, d_model), device=device, dtype=dtype), mean=0.0, std=std, a=-3*std, b=3*std))
         self.wo = nn.Parameter(nn.init.trunc_normal_(torch.zeros((d_model, embed_dim), device=device, dtype=dtype), mean=0.0, std=std, a=-3*std, b=3*std))
+
 
     def forward(self, x):
         seq_len = x.shape[-2]
@@ -70,6 +73,7 @@ class MultiHeadAttentionRoPE(nn.Module):
         theta = 10000 if theta is None else theta
         self.rope = RoPE(theta, head_dim, max_seq_len, device=device)
 
+
     def forward(self, x, in_positions=None):
         seq_len = x.shape[-2]
         mask = torch.tril(torch.ones((seq_len, seq_len))).bool().to(device=x.device)
@@ -98,6 +102,7 @@ class TransformerBlock(nn.Module):
         self.att_norm = RMSNorm(d_model, eps=1e-5)
         self.ffn_norm = RMSNorm(d_model, eps=1e-5)
 
+
     def forward(self, x):
         att = self.attention(self.att_norm(x))
         x1 = x + att
@@ -114,6 +119,7 @@ class TransformerLM(nn.Module):
         self.transformer_layers = nn.ModuleList([TransformerBlock(d_model, num_heads, d_ff, context_length, rope_theta, device, dtype) for _ in range(num_layers)])
         self.norm = RMSNorm(d_model, 1e-5, device, dtype)
         self.linear = Linear(d_model, vocab_size, device, dtype)
+
 
     def forward(self, x):
         embed = self.embed(x)

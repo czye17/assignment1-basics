@@ -1,0 +1,66 @@
+import pdb
+import torch
+
+from cs336_basics.attention import softmax, TransformerLM
+from cs336_basics.optim import AdamW
+from cs336_basics.run_bpe import BPETokenizer
+from cs336_basics.train import load_checkpoint
+
+
+def decode(model, prompt, max_tokens, eot_id=256, temperature=1.0, nucleus=1.0):
+    response = []
+
+    while len(response) < max_tokens:
+        next_tok = decode_one_token(model, prompt, temperature, nucleus)
+        response.append(next_tok)
+        if next_tok == eot_id:
+            return response
+        prompt.append(next_tok)
+    
+    return response
+
+
+def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
+    with torch.no_grad():
+        model.eval()
+        # prompt has shape (seq), so logits has shape (dim)
+        logits = model(prompt)[-1] 
+
+        if temperature==0.0:
+            return torch.argmax(logits)
+        
+        probs = softmax(logits, -1, temp=temperature) 
+        if nucleus >= 1.0:
+            return torch.multinomial(probs, 1)
+
+        sort_probs, sort_idxs = torch.sort(probs, descending=True)
+        cum_sum = torch.cumsum(sort_probs, dim=-1)
+        mask = (cum_sum - sort_probs) < nucleus
+        mask_probs = sort_probs[mask] / torch.sum(sort_probs[mask] , dim=-1).unsqueeze(-1)
+        return sort_idxs[torch.multinomial(mask_probs, 1)]
+
+
+if __name__ == '__main__':
+    checkpoint='/czye/cs336/ass1/checkpoints/model_cpu_test_resume/20261208T0538_iter4000.bin'
+    model = TransformerLM(10000, 256, 512, 4, 16, 1344, 10000)
+    optim = AdamW(model.parameters(), lr=1e-3, weight_decay=0.01, betas=(0.9, 0.999), eps=1e-8)
+    load_checkpoint(checkpoint, model, optim)
+
+    tokenizer = BPETokenizer.from_files('/czye/cs336/ass1/tiny_stories_vocab.pkl', '/czye/cs336/ass1/tiny_stories_merges.pkl', ['<|endoftext|>'])
+    prompt = tokenizer.encode('Once upon a time')
+
+    response1 = decode(model, prompt, max_tokens=100)
+    response1_txt = tokenizer.decode(response1)
+    print(f'Trial 1 Temp 1.0 Nucleus 1.0: {response1_txt}')
+
+    response1 = decode(model, prompt, max_tokens=100)
+    response1_txt = tokenizer.decode(response1)
+    print(f'Trial 2 Temp 1.0 Nucleus 1.0: {response1_txt}')
+
+    response2 = decode(model, prompt, max_tokens=100, temperature=0.0)
+    response2_txt = tokenizer.decode(response2)
+    print(f'Temp 0.0: {response2_txt}')
+
+    response3 = decode(model, prompt, max_tokens=100, nucleus=0.01)
+    response3_txt = tokenizer.decode(response3)
+    print(f'Temp 1.0 Nucleus 0.01: {response3_txt}')
