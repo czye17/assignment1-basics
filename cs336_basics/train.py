@@ -159,8 +159,8 @@ def cuda_if_available():
 
 def train_model(args):
     device = cuda_if_available()
-    if not args.allow_cpu:
-        raise RuntimeError('cuda not available')
+    if (not args.allow_cpu) and device == 'cpu':
+        raise RuntimeError(f'cuda not available (device={device})')
     model, arch, optim, iter, ctxt_len = get_model_optim(args)
 
     lr_max = arch.lr
