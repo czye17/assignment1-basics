@@ -47,8 +47,17 @@ class AdamW(torch.optim.Optimizer):
                 if p.grad is None:
                     continue
                 state = self.state[p]
-                m = state.get('m', torch.zeros(p.data.shape))
-                v = state.get('v', torch.zeros(p.data.shape))
+                
+                if 'm' in state:
+                    m = state['m']
+                else:
+                    m = torch.zeros(p.data.shape, device=p.device, dtype=p.dtype)
+
+                if 'v' in state:
+                    v = state['v']
+                else:
+                    v = torch.zeros(p.data.shape, device=p.device, dtype=p.dtype)
+
                 t = state.get('t', 1)
 
                 grad = p.grad.data
@@ -99,8 +108,9 @@ def lr_schedule(t, lr_max, lr_min, warmup, t_c):
 
 
 def gradient_clipping(params, bound):
+    param_list = list(params)
     ell_2_norm = 0
-    for p in params:
+    for p in param_list:
         if p.grad is None:
             continue
         grad = p.grad.data
@@ -108,7 +118,7 @@ def gradient_clipping(params, bound):
 
     if math.sqrt(ell_2_norm) > bound:
         scale = bound / (math.sqrt(ell_2_norm) + 1e-6)
-        for p in params:
+        for p in param_list:
             if p.grad is None:
                 continue
             p.grad.data *= scale
