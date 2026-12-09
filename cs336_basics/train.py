@@ -177,14 +177,14 @@ def train_model(args):
 
     old_check = None
     old_loss = None
-    inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+    # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
 
     while iter < args.max_iter:
         # train
         iter_start_time = time.perf_counter()
         model.train()
 
-        # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
+        inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
         logits = model(inputs)
 
         optim.zero_grad()
