@@ -199,7 +199,7 @@ def train_model(args):
             grp['lr'] = curr_lr
         optim.step()
         iter += 1
-        
+
         train_losses[iter] = train_loss.item()
         iter_times[iter] = time.perf_counter() - iter_start_time
 
@@ -229,7 +229,7 @@ def train_model(args):
     save_checkpoint(model, arch, optim, iter, check_path, del_path=old_check)
 
     loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}_final.json')
-    write_losses(train_losses, val_losses, iter_times, loss_path, del_path=old_loss)
+    write_losses(train_losses, val_losses, iter_times, loss_path, del_loss=old_loss)
 
 
 def write_losses(train, val, times, path, del_loss=None):
