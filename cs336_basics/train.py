@@ -142,6 +142,7 @@ def main():
     parser.add_argument('--save_check', type=str, help='path to save checkpoint', required=True)
     parser.add_argument('--max_iter', type=int, default=10000, help='max training iterations')
     parser.add_argument('--log_iter', type=int, default=1000, help='logging iteration')
+    parser.add_argument('--allow_cpu', action='store_true', help='allow cpu')
 
     args = parser.parse_args()
     train_model(args)
@@ -158,6 +159,8 @@ def cuda_if_available():
 
 def train_model(args):
     device = cuda_if_available()
+    if not args.allow_cpu:
+        raise RuntimeError('cuda not available')
     model, arch, optim, iter, ctxt_len = get_model_optim(args)
 
     lr_max = arch.lr
