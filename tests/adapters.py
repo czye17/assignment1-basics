@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import argparse
 import pdb
 from collections.abc import Iterable
 from typing import IO, Any, BinaryIO
@@ -588,7 +589,7 @@ def run_save_checkpoint(
             we've completed.
         out (str | os.PathLike | BinaryIO | IO[bytes]): Path or file-like object to serialize the model, optimizer, and iteration to.
     """
-    save_checkpoint(model=model, arch={}, optimizer=optimizer, iter=iteration, out=out)
+    save_checkpoint(model=model, arch=argparse.Namespace(), optimizer=optimizer, iter=iteration, out=out)
 
 
 def run_load_checkpoint(
