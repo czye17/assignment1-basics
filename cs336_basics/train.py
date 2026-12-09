@@ -4,7 +4,6 @@ import json
 import time
 import datetime
 import argparse
-from einops import einsum, rearrange
 
 import numpy as np
 import torch
@@ -12,7 +11,6 @@ import torch
 from cs336_basics.attention import TransformerLM
 from cs336_basics.optim import AdamW, cross_entropy, lr_schedule, gradient_clipping
 
-TARGET_VALIDATION_LOSS = 1.45
 # TODO: fix checkpoint loading
 
 
@@ -31,11 +29,12 @@ def get_batches_file(path, batch_size, ctxt_len, device):
     return get_batches(x, batch_size, ctxt_len, device)
 
 
-def save_checkpoint(model, optimizer, iter, out):
+def save_checkpoint(model, arch, optimizer, iter, out):
     checkpoint = {
         'model': model.state_dict(),
+        'architecture': arch,
         'optim': optimizer.state_dict(),
-        'iter': iter
+        'iter': iter,
     }
     torch.save(checkpoint, out)
 
@@ -44,24 +43,63 @@ def load_checkpoint(src, model, optimizer):
     checkpoint = torch.load(src)
     model.load_state_dict(checkpoint['model'])
     optimizer.load_state_dict(checkpoint['optim'])
-    return checkpoint['iter']
+    iter = checkpoint['iter']
+    return iter
 
 
-def get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, rope, gate, lr, weight_decay, betas, eps, device=None, dtype=None, checkpoint=None):
+def get_model_from_checkpoint(src):
+    checkpoint = torch.load(src)
+    arch = checkpoint['architecture']
+    model, optim, ctxt_len = init_model_optim_from_args(arch)
+    iter = load_checkpoint(src, model, optim)
+    return model, arch, optim, iter, ctxt_len
+
+
+def init_model_optim_from_args(args):
+    # model parameters
+    vocab_size = args.vocab_size
+    ctxt_len = args.ctxt_len
+    d_model = args.d_model
+    num_layers = args.depth
+    num_heads = args.heads
+    d_ff = args.d_ff
+    rope_theta = args.rope_theta
+
+    # ablation model parameters
+    norm = args.norm
     has_norm = norm in ['pre', 'post']
+    rope = args.no_rope # if no flag, then rope is True
+    gate = args.no_gate # if no flag, then gate is True
 
-    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype, norm=norm, has_norm=has_norm, has_rope=rope, gated_ffn=gate)
+    # optimizer parameters
+    lr = args.lr
+    weight_decay = args.weight_decay
+    betas = (args.beta1, args.beta2)
+    eps = args.eps
+
+    device = cuda_if_available()
+
+    model = TransformerLM(vocab_size=vocab_size, context_length=ctxt_len, d_model=d_model, num_layers=num_layers, num_heads=num_heads, d_ff=d_ff, rope_theta=rope_theta, device=device, norm=norm, has_norm=has_norm, has_rope=rope, gated_ffn=gate)
 
     optim = AdamW(model.parameters(), lr=lr, weight_decay=weight_decay, betas=betas, eps=eps)
-    
-    param_count = sum(p.numel() for p in model.parameters())
-    print(f'model initiated with {param_count/1e6:,.2f} M parameters')
 
-    iter = 0
+    return model, optim, ctxt_len
+
+
+def get_model_optim(args):
+    checkpoint = args.load_check
+
     if checkpoint is not None:
-        iter = load_checkpoint(checkpoint, model, optim)
+        model, architecture, optim, iter, ctxt_len = get_model_from_checkpoint(checkpoint)
+        return model, architecture, optim, iter, ctxt_len
+    else:
+        model, optim = init_model_optim_from_args(args)
+        ctxt_len = args.ctxt_len
+        param_count = sum(p.numel() for p in model.parameters())
+        print(f'model initiated with {param_count/1e6:,.2f} M parameters')
+        iter = 0
 
-    return model, optim, iter    
+        return model, args, optim, iter, ctxt_len
 
 
 def main():
@@ -115,25 +153,11 @@ def cuda_if_available():
 
 def train_model(args):
     device = cuda_if_available()
+    model, arch, optim, iter, ctxt_len = get_model_optim(args)
 
-    vocab_size = args.vocab_size
-    ctxt_len = args.ctxt_len
-    d_model = args.d_model
-    num_layers = args.depth
-    num_heads = args.heads
-    d_ff = args.d_ff
-    rope_theta = args.rope_theta
-    norm = args.norm
-    rope = args.no_rope # if no flag, then rope is True
-    gate = args.no_gate # if no flag, then gate is True
     lr_max = args.lr
     lr_min = args.lr / 10 if args.lr_min is None else args.lr_min
-    weight_decay = args.weight_decay
-    betas = (args.beta1, args.beta2)
-    eps = args.eps
-    checkpoint = args.load_check
-
-    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, rope, gate, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
+    warmup = max(args.max_iter // 20, iter) if args.lr_t_warm is None else args.lr_t_warm
 
     batch_size = args.batch
     train_path = args.train
@@ -162,7 +186,7 @@ def train_model(args):
 
         # learning rate schedule and gradient clipping
         gradient_clipping(model.parameters(), args.grad_bound)
-        warmup = args.max_iter // 20 if args.lr_t_warm is None else args.lr_t_warm
+        
         curr_lr = lr_schedule(iter, lr_max, lr_min, warmup, args.max_iter)
         for grp in optim.param_groups:
             grp['lr'] = curr_lr
@@ -184,16 +208,13 @@ def train_model(args):
             print(f'val_loss: {val_loss.item():.4f}')
 
             check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
-            save_checkpoint(model, optim, iter, check_path)
+            save_checkpoint(model, arch, optim, iter, check_path)
 
             loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
             write_losses(train_losses, val_losses, iter_times, loss_path)
 
-            if val_loss < TARGET_VALIDATION_LOSS:
-                return
-
     check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
-    save_checkpoint(model, optim, iter, check_path)
+    save_checkpoint(model, arch, optim, iter, check_path)
 
     loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
     write_losses(train_losses, val_losses, iter_times, loss_path)
@@ -245,7 +266,7 @@ if __name__ == '__main__':
     # 
     # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_128/ --batch 128
     # 
-    # ABLATION
+    # ABLATIONS
     # 
     # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/no_norm/ --norm none
     # 
