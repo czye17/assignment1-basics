@@ -11,7 +11,8 @@ import torch
 from cs336_basics.attention import TransformerLM
 from cs336_basics.optim import AdamW, cross_entropy, lr_schedule, gradient_clipping
 
-# TODO: fix checkpoint loading
+
+REMOVE_OLD_CHECKPOINTS = True
 
 
 def get_batches(x, batch_size, ctxt_len, device):
@@ -29,18 +30,20 @@ def get_batches_file(path, batch_size, ctxt_len, device):
     return get_batches(x, batch_size, ctxt_len, device)
 
 
-def save_checkpoint(model, arch, optimizer, iter, out):
+def save_checkpoint(model, arch, optimizer, iter, out, del_path=None):
     checkpoint = {
         'model': model.state_dict(),
-        'architecture': arch,
+        'architecture': vars(arch),
         'optim': optimizer.state_dict(),
         'iter': iter,
     }
     torch.save(checkpoint, out)
+    if REMOVE_OLD_CHECKPOINTS and (del_path is not None):
+        os.remove(del_path)
 
 
 def load_checkpoint(src, model, optimizer):
-    checkpoint = torch.load(src)
+    checkpoint = torch.load(src, map_location='cpu')
     model.load_state_dict(checkpoint['model'])
     optimizer.load_state_dict(checkpoint['optim'])
     iter = checkpoint['iter']
@@ -48,10 +51,13 @@ def load_checkpoint(src, model, optimizer):
 
 
 def get_model_from_checkpoint(src):
-    checkpoint = torch.load(src)
-    arch = checkpoint['architecture']
+    checkpoint = torch.load(src, map_location='cpu')
+    arch = argparse.Namespace(**checkpoint['architecture'])
     model, optim, ctxt_len = init_model_optim_from_args(arch)
-    iter = load_checkpoint(src, model, optim)
+    model.load_state_dict(checkpoint['model'])
+    optim.load_state_dict(checkpoint['optim'])
+    iter = checkpoint['iter']
+
     return model, arch, optim, iter, ctxt_len
 
 
@@ -93,8 +99,7 @@ def get_model_optim(args):
         model, architecture, optim, iter, ctxt_len = get_model_from_checkpoint(checkpoint)
         return model, architecture, optim, iter, ctxt_len
     else:
-        model, optim = init_model_optim_from_args(args)
-        ctxt_len = args.ctxt_len
+        model, optim, ctxt_len = init_model_optim_from_args(args)
         param_count = sum(p.numel() for p in model.parameters())
         print(f'model initiated with {param_count/1e6:,.2f} M parameters')
         iter = 0
@@ -113,7 +118,7 @@ def main():
     parser.add_argument('--heads', type=int, default=16, help='num heads')
     parser.add_argument('--d_ff', type=int, default=1344, help='ffn dim')
     parser.add_argument('--rope_theta', type=int, default=10000, help='rope theta')
-    parser.add_argument('--norm', type=str, default='pre', choices=['pre', 'post'], help='model norm')
+    parser.add_argument('--norm', type=str, default='pre', choices=['pre', 'post', 'none'], help='model norm')
     parser.add_argument('--no_rope', action='store_false', help='no rope')
     parser.add_argument('--no_gate', action='store_false', help='no gate ffn')
     
@@ -136,7 +141,7 @@ def main():
     parser.add_argument('--load_check', type=str, help='path to load checkpoint')
     parser.add_argument('--save_check', type=str, help='path to save checkpoint', required=True)
     parser.add_argument('--max_iter', type=int, default=10000, help='max training iterations')
-    parser.add_argument('--log_iter', type=int, default=100, help='logging iteration')
+    parser.add_argument('--log_iter', type=int, default=1000, help='logging iteration')
 
     args = parser.parse_args()
     train_model(args)
@@ -155,20 +160,23 @@ def train_model(args):
     device = cuda_if_available()
     model, arch, optim, iter, ctxt_len = get_model_optim(args)
 
-    lr_max = args.lr
-    lr_min = args.lr / 10 if args.lr_min is None else args.lr_min
-    warmup = max(args.max_iter // 20, iter) if args.lr_t_warm is None else args.lr_t_warm
+    lr_max = arch.lr
+    lr_min = lr_max / 10 if arch.lr_min is None else arch.lr_min
+    warmup = arch.max_iter // 20 if arch.lr_t_warm is None else arch.lr_t_warm
 
     batch_size = args.batch
     train_path = args.train
     valid_path = args.valid
 
-    train_losses = []
-    val_losses = []
-    iter_times = []
+    train_losses = {}
+    val_losses = {}
+    iter_times = {}
 
     model_timestamp = get_timestamp()
     os.makedirs(args.save_check, exist_ok=True)
+
+    old_check = None
+    old_loss = None
     # inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
 
     while iter < args.max_iter:
@@ -181,18 +189,19 @@ def train_model(args):
 
         optim.zero_grad()
         train_loss = cross_entropy(logits, targets)
-        train_losses.append(train_loss.item())
         train_loss.backward()
 
         # learning rate schedule and gradient clipping
-        gradient_clipping(model.parameters(), args.grad_bound)
+        gradient_clipping(model.parameters(), arch.grad_bound)
         
-        curr_lr = lr_schedule(iter, lr_max, lr_min, warmup, args.max_iter)
+        curr_lr = lr_schedule(iter, lr_max, lr_min, warmup, arch.max_iter)
         for grp in optim.param_groups:
             grp['lr'] = curr_lr
         optim.step()
         iter += 1
-        iter_times.append(time.perf_counter() - iter_start_time)
+        
+        train_losses[iter] = train_loss.item()
+        iter_times[iter] = time.perf_counter() - iter_start_time
 
         if iter % args.log_iter == 0:
             # val
@@ -201,28 +210,33 @@ def train_model(args):
                 val_inputs, val_targets = get_batches_file(valid_path, batch_size, ctxt_len, device)
                 val_logits = model(val_inputs)
                 val_loss = cross_entropy(val_logits, val_targets)
-                val_losses.append(val_loss.item())
+                val_losses[iter] = val_loss.item()
 
             print(f'iter: {iter}')
             print(f'train_loss: {train_loss.item():.4f}')
             print(f'val_loss: {val_loss.item():.4f}')
 
             check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
-            save_checkpoint(model, arch, optim, iter, check_path)
+            save_checkpoint(model, arch, optim, iter, check_path, del_path=old_check)
+            old_check = check_path
 
             loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
-            write_losses(train_losses, val_losses, iter_times, loss_path)
-
-    check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
-    save_checkpoint(model, arch, optim, iter, check_path)
-
-    loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
-    write_losses(train_losses, val_losses, iter_times, loss_path)
+            write_losses(train_losses, val_losses, iter_times, loss_path, del_loss=old_loss)
+            old_loss = loss_path
 
 
-def write_losses(train, val, times, path):
+    check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}_final.bin')
+    save_checkpoint(model, arch, optim, iter, check_path, del_path=old_check)
+
+    loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}_final.json')
+    write_losses(train_losses, val_losses, iter_times, loss_path, del_path=old_loss)
+
+
+def write_losses(train, val, times, path, del_loss=None):
     with open(path, 'w') as f:
         json.dump({'train': train, 'time': times, 'val': val}, f)
+    if REMOVE_OLD_CHECKPOINTS and (del_loss is not None):
+        os.remove(del_loss)
 
 
 def get_timestamp():
