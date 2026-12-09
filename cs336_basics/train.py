@@ -13,6 +13,7 @@ from cs336_basics.attention import TransformerLM
 from cs336_basics.optim import AdamW, cross_entropy, lr_schedule, gradient_clipping
 
 TARGET_VALIDATION_LOSS = 1.45
+# TODO: fix checkpoint loading
 
 
 def get_batches(x, batch_size, ctxt_len, device):
@@ -46,12 +47,11 @@ def load_checkpoint(src, model, optimizer):
     return checkpoint['iter']
 
 
-def get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, no_rope, no_gate, lr, weight_decay, betas, eps, device=None, dtype=None, checkpoint=None):
+def get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, rope, gate, lr, weight_decay, betas, eps, device=None, dtype=None, checkpoint=None):
     has_norm = norm in ['pre', 'post']
-    has_rope = not no_rope
-    has_gate = not no_gate 
 
-    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype, norm=norm, has_norm=has_norm, has_rope=has_rope, gated_ffn=has_gate)
+    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype, norm=norm, has_norm=has_norm, has_rope=rope, gated_ffn=gate)
+
     optim = AdamW(model.parameters(), lr=lr, weight_decay=weight_decay, betas=betas, eps=eps)
     
     param_count = sum(p.numel() for p in model.parameters())
@@ -75,7 +75,7 @@ def main():
     parser.add_argument('--heads', type=int, default=16, help='num heads')
     parser.add_argument('--d_ff', type=int, default=1344, help='ffn dim')
     parser.add_argument('--rope_theta', type=int, default=10000, help='rope theta')
-    parser.add_argument('--norm', type=str, default='pre', help='model norm')
+    parser.add_argument('--norm', type=str, default='pre', choices=['pre', 'post'], help='model norm')
     parser.add_argument('--no_rope', action='store_false', help='no rope')
     parser.add_argument('--no_gate', action='store_false', help='no gate ffn')
     
@@ -124,8 +124,8 @@ def train_model(args):
     d_ff = args.d_ff
     rope_theta = args.rope_theta
     norm = args.norm
-    no_rope = args.no_rope
-    no_gate = args.no_gate
+    rope = args.no_rope # if no flag, then rope is True
+    gate = args.no_gate # if no flag, then gate is True
     lr_max = args.lr
     lr_min = args.lr / 10 if args.lr_min is None else args.lr_min
     weight_decay = args.weight_decay
@@ -133,7 +133,7 @@ def train_model(args):
     eps = args.eps
     checkpoint = args.load_check
 
-    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, no_rope, no_gate, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
+    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, rope, gate, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
 
     batch_size = args.batch
     train_path = args.train
@@ -253,5 +253,5 @@ if __name__ == '__main__':
     # 
     # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/no_rope/ --no_rope
     # 
-    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/silu/ --no_gate
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/silu/ --d_ff 2048 --no_gate
     

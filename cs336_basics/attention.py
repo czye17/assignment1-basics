@@ -109,8 +109,8 @@ class TransformerBlock(nn.Module):
 
         self.has_norm = has_norm
         if has_norm:
-            self.att_norm = RMSNorm(d_model, eps=1e-5)
-            self.ffn_norm = RMSNorm(d_model, eps=1e-5)
+            self.att_norm = RMSNorm(d_model, eps=1e-5, device=device, dtype=dtype)
+            self.ffn_norm = RMSNorm(d_model, eps=1e-5, device=device, dtype=dtype)
             self.norm_type = norm
 
 
