@@ -252,11 +252,11 @@ if __name__ == '__main__':
 
     # usage
     # 
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/overfit_test/ --max_iter 2000 --log_iter 100
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/overfit_test/ --max_iter 2000 --log_iter 100 --allow_cpu
     # 
-    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/cpu_test/ --max_iter 2000 --log_iter 100
+    # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --save_check /czye/cs336/ass1/checkpoints/cpu_test/ --max_iter 2000 --log_iter 100 --allow_cpu
     # 
-    # uv run python -m cs336_basics.train --batch 4 --load_check /czye/cs336/ass1/checkpoints/cpu_test/model_20261209T1938_2000_final.bin --save_check /czye/cs336/ass1/checkpoints/cpu_test_resume/ --max_iter 4000 --log_iter 100
+    # uv run python -m cs336_basics.train --batch 4 --load_check /czye/cs336/ass1/checkpoints/cpu_test/model_20261209T1938_2000_final.bin --save_check /czye/cs336/ass1/checkpoints/cpu_test_resume/ --max_iter 4000 --log_iter 100 --allow_cpu
     # 
     # LEARNING RATE SWEEP
     # 
