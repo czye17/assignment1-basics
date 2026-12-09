@@ -50,3 +50,15 @@ class SwiGLU(nn.Module):
         return out
 
 
+class SiLU(nn.Module):
+    def __init__(self, d_model, d_ff, device=None, dtype=None):
+        super().__init__()
+        std = math.sqrt(2/(d_model + d_ff))
+        self.w1 = nn.Parameter(nn.init.trunc_normal_(torch.zeros((d_ff, d_model), device=device, dtype=dtype), mean=0.0, std=std, a=-3*std, b=3*std))
+        self.w2 = nn.Parameter(nn.init.trunc_normal_(torch.zeros((d_model, d_ff), device=device, dtype=dtype), mean=0.0, std=std, a=-3*std, b=3*std))
+
+    def forward(self, x):
+        x1 = einsum(x, self.w1, '... d_model, d_ff d_model -> ... d_ff')
+        x_silu = silu(x1)
+        out = einsum(x_silu, self.w2, '... d_ff, d_model d_ff -> ... d_model')
+        return out

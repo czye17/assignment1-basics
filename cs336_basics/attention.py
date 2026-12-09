@@ -8,7 +8,7 @@ import torch.nn as nn
 
 from cs336_basics.rope import RoPE
 from cs336_basics.norm import RMSNorm
-from cs336_basics.linear import Linear, SwiGLU, Embedding
+from cs336_basics.linear import Linear, SwiGLU, SiLU, Embedding
 
 
 def softmax(tensor: torch.Tensor, dim, temp=1.0):
@@ -95,29 +95,50 @@ class MultiHeadAttentionRoPE(nn.Module):
 
 
 class TransformerBlock(nn.Module):
-    def __init__(self, d_model, num_heads, d_ff, max_seq_len, theta, device=None, dtype=None):
+    def __init__(self, d_model, num_heads, d_ff, max_seq_len, theta, device=None, dtype=None, norm='pre', has_norm=True, has_rope=True, gated_ffn=True):
         super().__init__()
-        self.attention = MultiHeadAttentionRoPE(d_model, num_heads, max_seq_len, theta, device, dtype)
-        self.swiglu = SwiGLU(d_model, d_ff, device, dtype)
-        self.att_norm = RMSNorm(d_model, eps=1e-5)
-        self.ffn_norm = RMSNorm(d_model, eps=1e-5)
+        if has_rope:
+            self.attention = MultiHeadAttentionRoPE(d_model, num_heads, max_seq_len, theta, device, dtype)
+        else:
+            self.attention = MultiHeadAttention(d_model, num_heads, device, dtype)
+
+        if gated_ffn:
+            self.ffn = SwiGLU(d_model, d_ff, device, dtype)
+        else:
+            self.ffn = SiLU(d_model, d_ff, device, dtype)
+
+        self.has_norm = has_norm
+        if has_norm:
+            self.att_norm = RMSNorm(d_model, eps=1e-5)
+            self.ffn_norm = RMSNorm(d_model, eps=1e-5)
+            self.norm_type = norm
 
 
     def forward(self, x):
-        att = self.attention(self.att_norm(x))
-        x1 = x + att
-        ffn = self.swiglu(self.ffn_norm(x1))
-        x2 = x1 + ffn
+        if self.has_norm:
+            if self.norm_type == 'pre':
+                x1 = x + self.attention(self.att_norm(x))
+                x2 = x1 + self.ffn(self.ffn_norm(x1))
+            elif self.norm_type == 'post':
+                x1 = self.att_norm(x + self.attention(x))
+                x2 = self.ffn_norm(x1 + self.ffn(x1))
+        else:
+            x1 = x +  self.attention(x)
+            x2 = x1 + self.ffn(x1)
         return x2
 
 
 class TransformerLM(nn.Module):
-    def __init__(self, vocab_size: int, context_length: int, d_model: int, num_layers: int, num_heads: int, d_ff: int, rope_theta: float, device=None, dtype=None):
+    def __init__(self, vocab_size: int, context_length: int, d_model: int, num_layers: int, num_heads: int, d_ff: int, rope_theta: float, device=None, dtype=None, norm='pre', has_norm=True, has_rope=True, gated_ffn=True):
         super().__init__()
-
         self.embed = Embedding(vocab_size, d_model, device, dtype)
-        self.transformer_layers = nn.ModuleList([TransformerBlock(d_model, num_heads, d_ff, context_length, rope_theta, device, dtype) for _ in range(num_layers)])
-        self.norm = RMSNorm(d_model, 1e-5, device, dtype)
+
+        self.transformer_layers = nn.ModuleList([TransformerBlock(d_model, num_heads, d_ff, context_length, rope_theta, device, dtype, norm, has_norm, has_rope, gated_ffn) for _ in range(num_layers)])
+
+        self.has_norm = has_norm
+        if has_norm:
+            self.norm = RMSNorm(d_model, 1e-5, device, dtype)
+
         self.linear = Linear(d_model, vocab_size, device, dtype)
 
 
@@ -125,6 +146,6 @@ class TransformerLM(nn.Module):
         embed = self.embed(x)
         for layer in self.transformer_layers:
             embed = layer(embed)
-        norm_embed = self.norm(embed)
+        norm_embed = self.norm(embed) if self.has_norm else embed
         out = self.linear(norm_embed)
         return out

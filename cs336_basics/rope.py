@@ -16,6 +16,7 @@ class RoPE(nn.Module):
         rotations = rearrange([thetas.cos(), - thetas.sin(), thetas.sin(), thetas.cos()], '(r c) i k -> i k r c', r=2)
         self.register_buffer('rotations', rotations, persistent=False)
 
+
     def forward(self, x, token_positions):
         rotations = self.rotations[token_positions]
         x_arr = rearrange(x, '... seq (d1 d2) -> ... seq d1 d2', d2=2)

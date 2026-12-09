@@ -316,9 +316,9 @@ def run_transformer_block(
         'attention.wo': weights['attn.output_proj.weight'],
         'att_norm.gains': weights['ln1.weight'],
         'ffn_norm.gains': weights['ln2.weight'],
-        'swiglu.w1': weights['ffn.w1.weight'],
-        'swiglu.w2': weights['ffn.w2.weight'],
-        'swiglu.w3': weights['ffn.w3.weight']
+        'ffn.w1': weights['ffn.w1.weight'],
+        'ffn.w2': weights['ffn.w2.weight'],
+        'ffn.w3': weights['ffn.w3.weight']
     })
     return block(in_features)
 
@@ -418,9 +418,9 @@ def run_transformer_lm(
             f'transformer_layers.{l}.attention.wo': weights[f'layers.{l}.attn.output_proj.weight'],
             f'transformer_layers.{l}.att_norm.gains': weights[f'layers.{l}.ln1.weight'],
             f'transformer_layers.{l}.ffn_norm.gains': weights[f'layers.{l}.ln2.weight'],
-            f'transformer_layers.{l}.swiglu.w1': weights[f'layers.{l}.ffn.w1.weight'],
-            f'transformer_layers.{l}.swiglu.w2': weights[f'layers.{l}.ffn.w2.weight'],
-            f'transformer_layers.{l}.swiglu.w3': weights[f'layers.{l}.ffn.w3.weight']
+            f'transformer_layers.{l}.ffn.w1': weights[f'layers.{l}.ffn.w1.weight'],
+            f'transformer_layers.{l}.ffn.w2': weights[f'layers.{l}.ffn.w2.weight'],
+            f'transformer_layers.{l}.ffn.w3': weights[f'layers.{l}.ffn.w3.weight']
         })
 
     model.load_state_dict(state_dict)

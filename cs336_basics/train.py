@@ -12,8 +12,8 @@ import torch
 from cs336_basics.attention import TransformerLM
 from cs336_basics.optim import AdamW, cross_entropy, lr_schedule, gradient_clipping
 
+TARGET_VALIDATION_LOSS = 1.45
 
-# TODO: experiment logging (add timing!)
 
 def get_batches(x, batch_size, ctxt_len, device):
     batch_starts = torch.randint(len(x) - ctxt_len, (batch_size, 1))
@@ -46,19 +46,12 @@ def load_checkpoint(src, model, optimizer):
     return checkpoint['iter']
 
 
-def get_model_optim(vocab_size, 
-                    ctxt_len, 
-                    d_model, 
-                    num_layers, 
-                    num_heads, 
-                    d_ff, 
-                    rope_theta, 
-                    lr,
-                    weight_decay,
-                    betas,
-                    eps,
-                    device=None, dtype=None, checkpoint=None):
-    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype)
+def get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, no_rope, no_gate, lr, weight_decay, betas, eps, device=None, dtype=None, checkpoint=None):
+    has_norm = norm in ['pre', 'post']
+    has_rope = not no_rope
+    has_gate = not no_gate 
+
+    model = TransformerLM(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, device, dtype, norm=norm, has_norm=has_norm, has_rope=has_rope, gated_ffn=has_gate)
     optim = AdamW(model.parameters(), lr=lr, weight_decay=weight_decay, betas=betas, eps=eps)
     
     param_count = sum(p.numel() for p in model.parameters())
@@ -82,6 +75,9 @@ def main():
     parser.add_argument('--heads', type=int, default=16, help='num heads')
     parser.add_argument('--d_ff', type=int, default=1344, help='ffn dim')
     parser.add_argument('--rope_theta', type=int, default=10000, help='rope theta')
+    parser.add_argument('--norm', type=str, default='pre', help='model norm')
+    parser.add_argument('--no_rope', action='store_false', help='no rope')
+    parser.add_argument('--no_gate', action='store_false', help='no gate ffn')
     
     # optimizer parameters
     parser.add_argument('--lr', type=float, default=1e-3, help='(max) learning rate')
@@ -127,6 +123,9 @@ def train_model(args):
     num_heads = args.heads
     d_ff = args.d_ff
     rope_theta = args.rope_theta
+    norm = args.norm
+    no_rope = args.no_rope
+    no_gate = args.no_gate
     lr_max = args.lr
     lr_min = args.lr / 10 if args.lr_min is None else args.lr_min
     weight_decay = args.weight_decay
@@ -134,7 +133,7 @@ def train_model(args):
     eps = args.eps
     checkpoint = args.load_check
 
-    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
+    model, optim, iter = get_model_optim(vocab_size, ctxt_len, d_model, num_layers, num_heads, d_ff, rope_theta, norm, no_rope, no_gate, lr_max, weight_decay, betas, eps, device, checkpoint=checkpoint)
 
     batch_size = args.batch
     train_path = args.train
@@ -190,6 +189,9 @@ def train_model(args):
             loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
             write_losses(train_losses, val_losses, iter_times, loss_path)
 
+            if val_loss < TARGET_VALIDATION_LOSS:
+                return
+
     check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
     save_checkpoint(model, optim, iter, check_path)
 
@@ -215,4 +217,41 @@ if __name__ == '__main__':
     # 
     # uv run python -m cs336_basics.train --vocab_size 10000 --ctxt_len 128 --d_model 32 --depth 2 --heads 4 --d_ff 32 --batch 4 --load_check /czye/cs336/ass1/checkpoints/model_cpu_test/20261208T0532_final.bin --save_check /czye/cs336/ass1/checkpoints/model_cpu_test_resume/ --max_iter 4000 --log_iter 100
     # 
-    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/model_default_params/ --max_iter 10000 --log_iter 100
+    # LEARNING RATE SWEEP
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/lr_sweep_1e-1/ --lr 1e-1
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/lr_sweep_1e-2/ --lr 1e-2
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/lr_sweep_1e-3/ --lr 1e-3
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/lr_sweep_1e-4/ --lr 1e-4
+    # 
+    # BATCH SIZE SWEEP
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_1/ --batch 1
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_2/ --batch 2
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_4/ --batch 4
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_8/ --batch 8
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_16/ --batch 16
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_32/ --batch 32
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_64/ --batch 64
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/batch_sweep_128/ --batch 128
+    # 
+    # ABLATION
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/no_norm/ --norm none
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/post_norm/ --norm post
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/no_rope/ --no_rope
+    # 
+    # uv run python -m cs336_basics.train --save_check /czye/cs336/ass1/checkpoints/silu/ --no_gate
+    
