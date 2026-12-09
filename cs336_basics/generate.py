@@ -27,8 +27,8 @@ def decode(model, in_prompt, max_tokens, ctxt_length, eot_id=256, temperature=1.
 
 
 def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
+    model.eval()
     with torch.no_grad():
-        model.eval()
         # prompt has shape (seq), so logits has shape (dim)
         logits = model(prompt)[-1] 
 

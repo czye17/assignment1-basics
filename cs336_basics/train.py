@@ -142,7 +142,7 @@ def train_model(args):
 
     train_losses = []
     val_losses = []
-    start_time = time.perf_counter()
+    iter_times = []
 
     model_timestamp = get_timestamp()
     os.makedirs(args.save_check, exist_ok=True)
@@ -150,6 +150,7 @@ def train_model(args):
 
     while iter < args.max_iter:
         # train
+        iter_start_time = time.perf_counter()
         model.train()
 
         inputs, targets = get_batches_file(train_path, batch_size, ctxt_len, device)
@@ -168,6 +169,7 @@ def train_model(args):
             grp['lr'] = curr_lr
         optim.step()
         iter += 1
+        iter_times.append(time.perf_counter() - iter_start_time)
 
         if iter % args.log_iter == 0:
             # val
@@ -182,22 +184,22 @@ def train_model(args):
             print(f'train_loss: {train_loss.item():.4f}')
             print(f'val_loss: {val_loss.item():.4f}')
 
-            check_path = os.path.join(args.save_check, f'{model_timestamp}_iter{iter}.bin')
+            check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
             save_checkpoint(model, optim, iter, check_path)
 
-            loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_{iter}.json')
-            write_losses(train_losses, val_losses, loss_path)
+            loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
+            write_losses(train_losses, val_losses, iter_times, loss_path)
 
-    check_path = os.path.join(args.save_check, f'{model_timestamp}_final.bin')
+    check_path = os.path.join(args.save_check, f'model_{model_timestamp}_{iter}.bin')
     save_checkpoint(model, optim, iter, check_path)
 
-    loss_path = os.path.join(args.save_check, f'{model_timestamp}_losses_final.json')
-    write_losses(train_losses, val_losses, loss_path)
+    loss_path = os.path.join(args.save_check, f'losses_{model_timestamp}_{iter}.json')
+    write_losses(train_losses, val_losses, iter_times, loss_path)
 
 
-def write_losses(train, val, path):
+def write_losses(train, val, times, path):
     with open(path, 'w') as f:
-        json.dump({'train': train, 'val': val}, f)
+        json.dump({'train': train, 'time': times, 'val': val}, f)
 
 
 def get_timestamp():
