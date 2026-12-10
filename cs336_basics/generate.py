@@ -49,11 +49,10 @@ def decode_one_token(model, prompt, temperature=1.0, nucleus=1.0):
         return sort_idxs[torch.multinomial(mask_probs, 1)].item()
 
 
-def generate_from_checkpoint(checkpoint, prompt, max_tokens=256):
+def generate_from_checkpoint(checkpoint, prompt_txt, max_tokens=256):
     model, arch, optim, iter, ctxt_len = get_model_from_checkpoint(checkpoint)
         
     tokenizer = BPETokenizer.from_files('/czye/cs336/ass1/tiny_stories_vocab.pkl', '/czye/cs336/ass1/tiny_stories_merges.pkl', ['<|endoftext|>'])
-    prompt_txt = 'Once upon a time'
     prompt = tokenizer.encode(prompt_txt)
 
     print(f'---- Temp 1.0 and Nucleus 1.0 ----')
